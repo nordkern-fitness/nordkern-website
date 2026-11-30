@@ -1,0 +1,9 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {parsePage}=require('../js/billing-page.js');
+const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0'),user=id(999),stamp='2026-11-30T10:00:00.123456+00:00';
+const row=n=>({id:id(n),user_id:user,issued_at:stamp});const validate=(r,u)=>r?.user_id===u;
+test('95 rows with identical microsecond timestamps paginate without loss',()=>{const all=Array.from({length:95},(_,i)=>row(95-i)),known=new Set();let cursor=null;do{const page=parsePage(all.filter(r=>!cursor||r.id<cursor.id).slice(0,31),user,cursor,validate,known);page.entries.forEach(r=>known.add(r.id));cursor=page.next;}while(cursor);assert.deepEqual([...known],all.map(r=>r.id));});
+test('reordered, duplicate, foreign and invalid timestamps fail closed',()=>{for(const rows of [[row(1),row(2)],[row(1),row(1)],[{...row(1),user_id:id(8)}],[{...row(1),issued_at:'2026-02-31T12:00:00Z'}],Array.from({length:32},(_,i)=>row(32-i))])assert.throws(()=>parsePage(rows,user,null,validate));});
+test('strict cursor and previously displayed IDs are checked',()=>{assert.throws(()=>parsePage([row(4)],user,{id:id(3),issued_at:stamp},validate));assert.throws(()=>parsePage([row(3)],user,{id:id(3),issued_at:stamp},validate));assert.throws(()=>parsePage([row(2)],user,null,validate,new Set([id(2)])));});
+test('microseconds and timezone offsets sort by exact time, not milliseconds',()=>{const rows=[{...row(1),issued_at:'2026-11-30 11:00:00.123457+01'},row(2)];assert.equal(parsePage(rows,user,null,validate).entries.length,2);assert.throws(()=>parsePage(rows.reverse(),user,null,validate));});
+test('no data and a final page do not imply a financial closing',()=>{assert.deepEqual(parsePage([],user,null,validate),{entries:[],next:null});assert.equal(parsePage([row(1)],user,null,validate).next,null);});

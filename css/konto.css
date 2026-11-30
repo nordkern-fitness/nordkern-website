@@ -105,3 +105,20 @@
 .nk-account-panel [role="alert"]:not(:empty){overflow-wrap:anywhere}
 .nk-account-grid{align-items:start}
 @media(max-width:720px){.nk-account-hero{padding-inline:6px}.nk-account-panel{padding:1.25rem}.nk-account-panel form{max-width:100%}.nk-account-panel .nk-account-actions button{flex:1 1 100%}}
+
+/* Actual financial workspace: clear document hierarchy, responsive cards, accessible status. */
+#rechnungen{scroll-margin-top:6.8rem}
+.nk-billing-panel{border-top:4px solid #287043}
+.nk-billing-explain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:1.5rem 0 2rem}
+.nk-billing-explain>div{background:#f2f7f2;border:1px solid #dce8dd;border-radius:16px;padding:1rem;min-width:0}
+.nk-billing-explain strong{display:block;color:#1c4d2e;margin-bottom:.35rem}
+.nk-billing-explain p{margin:0;color:#45594b;font-size:.88rem}
+.nk-billing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.nk-billing-record{display:flex;flex-direction:column;gap:.55rem;border:1px solid #dce6df;background:#fff;border-radius:19px;padding:clamp(1rem,3vw,1.5rem);min-width:0;overflow-wrap:anywhere}
+.nk-billing-record h3{font-size:1.05rem;line-height:1.4;margin:0;color:#213b2b;font-weight:720}
+.nk-billing-record p{margin:0;font-size:.92rem;color:#45574b}
+.nk-billing-record .nk-billing-total{font-size:clamp(1.7rem,3vw,2.1rem);color:#163d28;font-weight:760;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.nk-billing-record .nk-billing-state{align-self:flex-start;border-radius:8px;background:#eef3ed;padding:.35rem .65rem;font-weight:650;font-size:.82rem;color:#314f3b}
+.nk-billing-record button{align-self:stretch;margin-top:auto}
+.nk-billing-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.75rem}
+@media(max-width:620px){.nk-billing-explain{grid-template-columns:1fr;gap:8px}.nk-billing-controls button{width:100%;margin-top:.25rem}}

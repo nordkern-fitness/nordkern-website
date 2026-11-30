@@ -174,6 +174,7 @@ test('8.4 account sections support contracts, orders and the installed test app 
   assert.doesNotMatch(html,/nordkernapp:[^"']*\?(?:[^"']*token|[^"']*email)/);
   const api=loadAccount();
   assert.equal(api.memberSectionFromHash('#vertraege'),'vertraege');
+  assert.equal(api.memberSectionFromHash('#rechnungen'),'rechnungen');
   assert.equal(api.memberSectionFromHash('#bestellungen'),'bestellungen');
   assert.equal(api.memberSectionFromHash('#shop'),'shop');
   assert.equal(api.memberSectionFromHash('#../admin'),null);

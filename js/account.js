@@ -207,7 +207,7 @@
     pendingCheckout = null;
     pendingShopCheckout = null;
     store();
-    for (const id of ['nk-member-contracts','nk-web-order-history','nk-web-shop-cart',
+    for (const id of ['nk-member-contracts','nk-billing-records','nk-web-order-history','nk-web-shop-cart',
       'nk-order-count','nk-member-id','nk-member-name','nk-own-devices',
       'nk-studio-status','nk-studio-select','nk-offer-select']) {
       const node = byId(id);
@@ -483,15 +483,19 @@
     return row.received_cents===null?'Bei Stripe als bezahlt erfasst; Geldfluss nicht bestätigt':'Zahlung bestätigt';
   }
   function mountBillingRecords(userId,scope){
-    const area=byId('nk-member-contracts'),card=element('section');
-    card.className='nk-account-contract';
-    card.appendChild(element('h3','Rechnungen und Zahlungen'));
+    const area=byId('nk-billing-records'),card=element('section');
+    if(!area)return;
+    area.replaceChildren();
+    card.className='nk-billing-ledger';
+    card.setAttribute('aria-label','Rechnungs- und Zahlungsbelege');
     card.appendChild(element('p','Originalbelege aus Stripe, Testumgebung. Zahlungsbelege sind keine Rechnungen.'));
     const rows=element('div'),status=element('p','Rechnungsquelle wird geprüft …');
+    rows.className='nk-billing-grid';status.className='nk-account-hint';
     status.setAttribute('role','status');
     const more=element('button','Weitere Belege laden'),refresh=element('button','Rechnungen aktualisieren');
     more.type=refresh.type='button';more.className=refresh.className='nk-account-subtle';more.hidden=true;
-    card.appendChild(rows);card.appendChild(status);card.appendChild(more);card.appendChild(refresh);area.appendChild(card);
+    const controls=element('div');controls.className='nk-billing-controls';controls.appendChild(refresh);controls.appendChild(more);
+    card.appendChild(status);card.appendChild(rows);card.appendChild(controls);area.appendChild(card);
     let cursor=null,pending=false;const known=new Set();
     const current=()=>sessionScope.isCurrent(scope)&&session?.userId===userId&&activeUser===userId&&card.isConnected;
     const openDoc=async(row,button)=>{
@@ -515,14 +519,14 @@
         const page=await authorized('/rest/v1/rpc/list_billing_records',{method:'POST',
           body:{p_user_id:userId,p_before:cursor?.issued_at??null,p_before_id:cursor?.id??null}},scope);
         if(!current())return;
-        if(!Array.isArray(page)||page.length>31||!page.every(row=>billingRecord(row,userId))||
-           new Set(page.map(row=>row.id)).size!==page.length||(cursor&&page.some(row=>row.id===cursor.id)))throw Error('invalid_billing_records');
-        const entries=page.slice(0,30);
+        const {entries,next}=window.NordkernBillingPage.parsePage(page,userId,cursor,billingRecord,known);
         for(const row of entries){
-          if(known.has(row.id))continue;known.add(row.id);
-          const entry=element('section');entry.className='nk-account-order';
-          entry.appendChild(element('strong',(row.source_kind==='invoice'?'Rechnung':row.source_kind==='credit_note'?'Rechnungskorrektur':'Zahlungsbeleg')+(row.number?' '+row.number:'')));
-          entry.appendChild(element('p',date(row.issued_at)+' · '+billingLabel(row)+' · '+euro(row.total_cents)));
+          known.add(row.id.toLowerCase());
+          const entry=element('article');entry.className='nk-billing-record';
+          const title=element('h3',(row.source_kind==='invoice'?'Rechnung':row.source_kind==='credit_note'?'Rechnungskorrektur':'Zahlungsbeleg')+(row.number?' '+row.number:''));
+          const state=element('p',billingLabel(row));state.className='nk-billing-state';
+          const total=element('p',euro(row.total_cents));total.className='nk-billing-total';
+          entry.appendChild(title);entry.appendChild(state);entry.appendChild(total);entry.appendChild(element('p',date(row.issued_at)+' · '+(row.source_kind==='credit_note'?'Korrekturbetrag':'Belegbetrag')));
           if(row.source_kind!=='credit_note'){
             entry.appendChild(element('p','Bestätigter Geldfluss: '+(row.received_cents===null?'nicht bestätigt':euro(row.received_cents))));
             entry.appendChild(element('p','Bestätigte Erstattung: '+(row.refunded_cents===null?'nicht bestätigt':euro(row.refunded_cents))));
@@ -538,8 +542,8 @@
           }else entry.appendChild(element('p','Kein Originaldokument verfügbar.'));
           rows.appendChild(entry);
         }
-        const last=entries.at(-1);cursor=page.length>30&&last?{id:last.id,issued_at:last.issued_at}:null;
-        more.hidden=!cursor;status.textContent=known.size?known.size+' Belege geladen.':'Keine erfassten Belege. Ältere Stripe-Belege können noch fehlen.';
+        cursor=next;
+        more.hidden=!cursor;status.textContent=known.size?known.size+' Belege geladen. '+(cursor?'Weitere Belege verfügbar.':'Ende der erfassten Liste. Ältere Stripe-Belege können noch fehlen.'):'Keine erfassten Belege. Ältere Stripe-Belege können noch fehlen.';
       }catch{
         if(!current())return;
         cursor=null;known.clear();rows.replaceChildren();more.hidden=true;
@@ -660,7 +664,7 @@
         : 'Checkout noch nicht freigeschaltet oder Warenkorb leer. Es wird keine Zahlung ausgelöst.';
   }
   function memberSectionFromHash(value) {
-    return ['#vertraege','#shop','#bestellungen','#geraete','#konto-sicherheit']
+    return ['#vertraege','#rechnungen','#shop','#bestellungen','#geraete','#konto-sicherheit']
       .includes(value) ? value.slice(1) : null;
   }
   function focusRequestedMemberSection() {

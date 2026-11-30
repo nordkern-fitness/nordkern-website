@@ -97,6 +97,7 @@
           <button type="button" class="nk-account-subtle" id="nk-reload">Daten aktualisieren</button>
           <nav class="nk-account-shortcuts" aria-label="Bereiche deines Kontos">
             <a href="#vertraege">Verträge & Guthaben</a>
+            <a href="#rechnungen">Rechnungen & Zahlungen</a>
             <a href="#shop">Warenkorb</a>
             <a href="#bestellungen">Bestellungen</a>
             <a href="#geraete">Geräte</a>
@@ -124,6 +125,17 @@
             <p class="nk-account-hint">Das Abrechnungsportal ist ausschließlich für Testkunden verfügbar und aktiviert selbst keinen Studiozutritt.</p>
           </section>
         </div>
+        <section class="nk-account-panel nk-billing-panel" id="rechnungen" aria-labelledby="nk-billing-title">
+          <p class="eyebrow">Deine Finanzen · Testumgebung</p>
+          <h2 id="nk-billing-title">Rechnungen &amp; Zahlungen.</h2>
+          <p>Originale Belege, bestätigter Geldfluss und Erstattungen werden getrennt angezeigt. Eine Rechnung allein ist kein Nachweis einer Zahlung. Ältere Belege können noch fehlen.</p>
+          <div class="nk-billing-explain">
+            <div><strong>Rechnungen</strong><p>Forderung und offener Betrag laut Stripe.</p></div>
+            <div><strong>Zahlungsbelege</strong><p>Bestätigte Zahlungen und Erstattungen.</p></div>
+            <div><strong>Korrekturen</strong><p>Änderungen an bereits ausgestellten Rechnungen.</p></div>
+          </div>
+          <div id="nk-billing-records" aria-label="Deine Belege"></div>
+        </section>
         <section class="nk-account-panel" aria-labelledby="nk-offer-title">
           <p class="eyebrow">Bezahlvorgang</p>
           <h2 id="nk-offer-title">Tarif oder Pass wählen.</h2>
@@ -213,6 +225,7 @@
   <script src="js/shop.js"></script>
   <script src="js/account-overview.js"></script>
   <script src="js/account-records.js"></script>
+  <script src="js/billing-page.js"></script>
   <script src="js/account.js"></script>
 </body>
 </html>

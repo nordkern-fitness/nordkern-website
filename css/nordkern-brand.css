@@ -133,3 +133,19 @@ html body main .pricing-plan-details,html body main .pricing-plan-copy,html body
 button:disabled{cursor:not-allowed}
 @media(max-width:570px){html body main .home-studio-tile-v3,html body main .home-large-card-v4,html body main .home-pass-card-v4{border-radius:18px}.site-nav{overflow-y:auto;overscroll-behavior:contain}html body main .product-link{white-space:normal;text-align:center}.nk-account-panel{min-width:0}.nk-account-panel input,.nk-account-panel select{font-size:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Consistent, actionable next-step panels on the actual public pages. */
+.nk-journey{max-width:1280px;margin:0 auto;padding:clamp(3rem,7vw,6rem) clamp(1.25rem,4vw,2.5rem);color:var(--text);min-width:0}
+.nk-journey-head{max-width:720px;display:grid;gap:.8rem;margin-bottom:clamp(1.5rem,4vw,2.5rem)}
+.nk-journey-head h2{font-size:clamp(2.2rem,4.7vw,4.25rem);line-height:1.04;letter-spacing:-.055em;font-weight:770;text-wrap:balance;margin:0}
+.nk-journey-head>p:last-child{line-height:1.65;color:var(--text-soft);max-width:65ch}
+.nk-journey-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.nk-journey-card{display:flex;flex-direction:column;align-items:flex-start;gap:.85rem;min-width:0;min-height:250px;padding:clamp(1.25rem,3vw,2rem);background:#f3f7f1;border:1px solid var(--line);border-radius:24px;overflow-wrap:anywhere}
+.nk-journey-number{display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:36px;border-radius:10px;background:#dcebdd;color:var(--nf-green-dark);font-weight:750;font-size:.82rem;font-variant-numeric:tabular-nums}
+.nk-journey-card h3{font-size:clamp(1.25rem,2.4vw,1.7rem);font-weight:750;line-height:1.18;letter-spacing:-.04em;margin:0}
+.nk-journey-card p{color:var(--text-soft);font-size:.96rem;line-height:1.6;margin:0 0 .4rem}
+.nk-journey-link{display:inline-flex;gap:.5rem;align-items:center;min-height:48px;margin-top:auto;padding:.65rem .85rem;border-radius:12px;background:#fff;color:var(--nf-green-dark);border:1px solid #cbdccc;font-size:.94rem;font-weight:700;line-height:1.35;transition:background .18s ease,transform .18s ease;text-decoration:none}
+.nk-journey-link:hover{background:#e5f0e5;transform:translateY(-1px)}
+.nk-journey-link:focus-visible{outline:3px solid #b6622c;outline-offset:3px}
+@media(max-width:760px){.nk-journey-grid{grid-template-columns:1fr}.nk-journey-card{min-height:0}.nk-journey-link{margin-top:.25rem}}
+@media(prefers-reduced-motion:reduce){.nk-journey-link{transition:none}.nk-journey-link:hover{transform:none}}

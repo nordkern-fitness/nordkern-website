@@ -33,6 +33,7 @@ jobs:
           node --check js/studios.js
           node --check js/account.js
           node --check js/member-actions.js
+          node --check js/contract-cancellation.js
           node --check js/billing-page.js
           node --check js/account-overview.js
           node --check js/shop.js

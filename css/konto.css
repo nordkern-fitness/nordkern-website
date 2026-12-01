@@ -130,3 +130,5 @@
 .nk-pass-actions-card p{margin:0;color:#405647}
 .nk-pass-actions-card .nk-account-actions{margin:0}
 .nk-pass-actions-card button{margin-top:.4rem}
+
+#nk-cancellation-actions:not(:empty){margin:1rem 0 1.5rem}

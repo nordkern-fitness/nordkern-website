@@ -207,7 +207,7 @@
     pendingCheckout = null;
     pendingShopCheckout = null;
     store();
-    for (const id of ['nk-member-contracts','nk-pass-actions','nk-billing-records','nk-web-order-history','nk-web-shop-cart',
+    for (const id of ['nk-member-contracts','nk-pass-actions','nk-cancellation-actions','nk-billing-records','nk-web-order-history','nk-web-shop-cart',
       'nk-order-count','nk-member-id','nk-member-name','nk-own-devices',
       'nk-studio-status','nk-studio-select','nk-offer-select']) {
       const node = byId(id);
@@ -708,9 +708,40 @@
     for(const pass of pending){const button=element('button',pass.title+' aktivieren');button.type='button';button.className='nk-account-subtle';button.addEventListener('click',()=>choose(pass));card.appendChild(button);}
     area.appendChild(card);
   }
+  function mountCancellation(memberships,user,scope,capability){
+    const area=byId('nk-cancellation-actions'),api=window.NordkernCancellation;
+    if(!area)return;area.replaceChildren();
+    if(!memberships.some(m=>m.status==='active'&&!m.cancellation_effective_at))return;
+    const card=element('section');card.className='nk-pass-actions-card';
+    card.appendChild(element('h3','Testvertrag beenden.'));
+    const target=api?.eligible(memberships,user);
+    if(!target||!api?.available(capability)||!TEST_ONLY){card.appendChild(element('p','Eine vertragsbezogene Testkündigung ist für diesen Vertragsstand noch nicht freigegeben. Keine automatische Vertragsänderung.'));area.appendChild(card);return;}
+    card.appendChild(element('p',detailsForContract(target,Date.now()).name+' · Mindestlaufzeit bis '+date(target.minimum_term_ends_at)));
+    const choose=element('button','Diesen Testvertrag kündigen');choose.type='button';choose.className='nk-account-subtle';
+    const current=()=>{sessionScope.assertCurrent(scope);if(!session||session.userId!==user||activeUser!==user)throw Error('Sitzung geändert.');};
+    choose.addEventListener('click',()=>{
+      if(busy||!card.isConnected)return;
+      try{current();}catch{return;}
+      card.replaceChildren(element('h3','Testkündigung bestätigen?'),element('p',detailsForContract(target,Date.now()).name+' · Vorgesehenes Ende '+date(target.minimum_term_ends_at)+'. Nur dieser Vertrag wird angefragt. Ein bestätigter Provider-Termin ist noch kein bestätigter Kontostatus.'));
+      const confirm=element('button','Testkündigung bestätigen'),back=element('button','Abbrechen');confirm.type=back.type='button';back.className='nk-account-subtle';
+      confirm.addEventListener('click',()=>{if(!card.isConnected||busy)return;void run(async()=>{
+        current();
+        try{
+          const result=await api.cancel(target,user,(method,body)=>authorized('/functions/v1/cancel-membership',{method,...(body?{body}:{})},scope),loadAccount,current);
+          if(result.confirmed){feedback('Testkündigung im Mitgliedskonto bestätigt zum '+date(result.effectiveAt)+'.');return;}
+          const message=result.providerConfirmed?'Stripe hat die Testkündigung vorgemerkt. Kontostatus noch nicht abgeglichen. Bitte aktualisieren.':'Testkündigung nicht bestätigt. Bitte erst Vertragsstatus aktualisieren.';
+          byId('nk-cancellation-actions')?.replaceChildren(element('p',message));feedback(message,true);
+        }catch(error){if(sessionScope.isCurrent(scope)){byId('nk-cancellation-actions')?.replaceChildren(element('p','Vertragsstatus nicht bestätigt. Bitte Daten aktualisieren.'));throw error;}}
+      });});
+      back.addEventListener('click',()=>{if(!busy&&card.isConnected)mountCancellation(memberships,user,scope,capability);});
+      const actions=element('div');actions.className='nk-account-actions';actions.append(confirm,back);card.appendChild(actions);confirm.focus?.();
+    });
+    card.appendChild(choose);area.appendChild(card);
+  }
   async function loadAccount() {
     const scope = sessionScope.capture();
     byId('nk-pass-actions')?.replaceChildren();
+    byId('nk-cancellation-actions')?.replaceChildren();
     const identity = await authorized('/auth/v1/user', {}, scope);
     sessionScope.assertCurrent(scope);
     if (!session || !UUID.test(identity?.id) || identity.id !== session.userId) {
@@ -722,7 +753,7 @@
     const records=window.NordkernAccountRecords;
     if(!records) throw new Error('Mitgliedsdaten-Modul nicht verfügbar. Bitte aktualisieren.');
     const scopedRead=path=>authorized(path,{},scope);
-    const [profiles, selections, memberships, passes, wallets, studioList, offers, checkoutCapabilities] = await Promise.all([
+    const [profiles, selections, memberships, passes, wallets, studioList, offers, checkoutCapabilities, cancellationCapability] = await Promise.all([
       authorized('/rest/v1/profiles?select=id,member_id,first_name,last_name,account_enabled&id=eq.' + user + '&limit=1'),
       scopedRead('/rest/v1/member_studios?select=user_id,studio_id,change_allowed_at&user_id=eq.' + user + '&limit=2'),
       records.loadOwnedRecords(scopedRead,'memberships',user),
@@ -731,7 +762,8 @@
       authorized('/rest/v1/studios?select=id,name,slug,active&active=eq.true&order=name.asc&limit=50'),
       window.NordkernCatalog?.loadCatalogue?.().catch(() => []) ?? Promise.resolve([]),
       authorized('/functions/v1/create-offer-checkout')
-        .catch(() => ({webCheckoutEnabled:false}))
+        .catch(() => ({webCheckoutEnabled:false})),
+      authorized('/functions/v1/cancel-membership',{},scope).catch(()=>null)
     ]);
     sessionScope.assertCurrent(scope);
     if (!session || session.userId !== user || activeUser !== user) {
@@ -767,6 +799,7 @@
       ' · Nächster Wechsel frühestens ' + date(studioChoice.change_allowed_at);
     renderContractOverview(memberships,passes,wallet,Date.now());
     mountPassActions(passes,user,scope);
+    mountCancellation(memberships,user,scope,cancellationCapability);
     mountWalletLedger(user,scope);
     mountBillingRecords(user,scope);
     renderOptions(byId('nk-offer-select'), catalogue.map((row, index) => ({
@@ -800,7 +833,7 @@
       feedback('Stripe-Testcheckout verlassen. Bitte prüfe den serverseitigen Bestell- und Vertragsstatus.');
     }
     focusRequestedMemberSection();
-    return {userId:user,passes};
+    return {userId:user,passes,memberships};
   }
 
   const euro = value => new Intl.NumberFormat('de-DE',{

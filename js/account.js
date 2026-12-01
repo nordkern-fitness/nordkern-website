@@ -207,7 +207,7 @@
     pendingCheckout = null;
     pendingShopCheckout = null;
     store();
-    for (const id of ['nk-member-contracts','nk-billing-records','nk-web-order-history','nk-web-shop-cart',
+    for (const id of ['nk-member-contracts','nk-pass-actions','nk-billing-records','nk-web-order-history','nk-web-shop-cart',
       'nk-order-count','nk-member-id','nk-member-name','nk-own-devices',
       'nk-studio-status','nk-studio-select','nk-offer-select']) {
       const node = byId(id);
@@ -675,8 +675,42 @@
     }
   }
 
+  function mountPassActions(passes,user,scope){
+    const area=byId('nk-pass-actions'),api=window.NordkernMemberActions;
+    if(!area)return;
+    area.replaceChildren();
+    if(!api){area.appendChild(element('p','Passaktivierung derzeit nicht verfügbar.'));return;}
+    const pending=passes.filter(p=>api.eligible(p,user));
+    if(!pending.length)return;
+    const card=element('section');card.className='nk-pass-actions-card';
+    card.appendChild(element('h3','Deine Pässe aktivieren.'));
+    card.appendChild(element('p','Aktiviere einen bereitstehenden Pass erst, wenn du seinen Gültigkeitszeitraum beginnen möchtest. Zutritt wird separat geprüft.'));
+    const current=()=>{sessionScope.assertCurrent(scope);if(!session||session.userId!==user||activeUser!==user)throw Error('Sitzung geändert.');};
+    const choose=pass=>{
+      if(busy||!card.isConnected)return;
+      try{current();}catch{return;}
+      card.replaceChildren(element('h3',pass.title+' jetzt aktivieren?'),element('p','Die Aktivierung startet die Gültigkeit. Sie kann hier nicht rückgängig gemacht werden.'));
+      const confirm=element('button','Aktivierung bestätigen'),back=element('button','Abbrechen');
+      confirm.type=back.type='button';back.className='nk-account-subtle';
+      confirm.addEventListener('click',()=>{if(!card.isConnected||busy)return;void run(async()=>{
+        current();
+        try{
+          const confirmed=await api.activate(pass,user,id=>authorized('/rest/v1/rpc/activate_own_pass',{method:'POST',body:{p_pass_id:id}},scope),loadAccount,current);
+          if(!confirmed){const fresh=byId('nk-pass-actions');fresh?.replaceChildren(element('p','Aktivierung nicht eindeutig bestätigt. Bitte erst Daten aktualisieren.'));feedback('Passstatus nicht eindeutig bestätigt.',true);return;}
+          feedback('Passaktivierung im Mitgliedskonto bestätigt. Guthaben und Gültigkeit wurden neu geladen.');
+        }catch(error){
+          if(sessionScope.isCurrent(scope)){byId('nk-pass-actions')?.replaceChildren(element('p','Passstatus nicht bestätigt. Bitte Daten aktualisieren.'));throw error;}
+        }
+      });});
+      back.addEventListener('click',()=>{if(!busy&&card.isConnected)mountPassActions(passes,user,scope);});
+      const actions=element('div');actions.className='nk-account-actions';actions.append(confirm,back);card.appendChild(actions);confirm.focus?.();
+    };
+    for(const pass of pending){const button=element('button',pass.title+' aktivieren');button.type='button';button.className='nk-account-subtle';button.addEventListener('click',()=>choose(pass));card.appendChild(button);}
+    area.appendChild(card);
+  }
   async function loadAccount() {
     const scope = sessionScope.capture();
+    byId('nk-pass-actions')?.replaceChildren();
     const identity = await authorized('/auth/v1/user', {}, scope);
     sessionScope.assertCurrent(scope);
     if (!session || !UUID.test(identity?.id) || identity.id !== session.userId) {
@@ -732,6 +766,7 @@
     if (locked) byId('nk-studio-status').textContent +=
       ' · Nächster Wechsel frühestens ' + date(studioChoice.change_allowed_at);
     renderContractOverview(memberships,passes,wallet,Date.now());
+    mountPassActions(passes,user,scope);
     mountWalletLedger(user,scope);
     mountBillingRecords(user,scope);
     renderOptions(byId('nk-offer-select'), catalogue.map((row, index) => ({
@@ -765,6 +800,7 @@
       feedback('Stripe-Testcheckout verlassen. Bitte prüfe den serverseitigen Bestell- und Vertragsstatus.');
     }
     focusRequestedMemberSection();
+    return {userId:user,passes};
   }
 
   const euro = value => new Intl.NumberFormat('de-DE',{

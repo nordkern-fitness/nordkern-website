@@ -122,3 +122,11 @@
 .nk-billing-record button{align-self:stretch;margin-top:auto}
 .nk-billing-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.75rem}
 @media(max-width:620px){.nk-billing-explain{grid-template-columns:1fr;gap:8px}.nk-billing-controls button{width:100%;margin-top:.25rem}}
+
+/* Pass activation belongs to the existing contract and wallet workspace. */
+#nk-pass-actions:not(:empty){margin:1rem 0 1.5rem}
+.nk-pass-actions-card{padding:clamp(1rem,3vw,1.5rem);border:1px solid #c9ddcd;background:#f1f7f1;border-radius:20px;display:grid;gap:.6rem;overflow-wrap:anywhere}
+.nk-pass-actions-card h3{margin:0;color:#163d28;font-size:1.2rem;letter-spacing:-.025em}
+.nk-pass-actions-card p{margin:0;color:#405647}
+.nk-pass-actions-card .nk-account-actions{margin:0}
+.nk-pass-actions-card button{margin-top:.4rem}

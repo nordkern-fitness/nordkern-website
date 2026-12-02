@@ -290,3 +290,33 @@ test('public studio publication distinguishes plan, confirmed operation and unav
  await expect(list).toContainText('Geplante regelmäßige Öffnungszeiten');
  await expect(page.locator('[data-nk-gvm-state]').first()).toHaveText('Standort in Planung');
 });
+
+
+test('member order history survives catalogue outage and independent order failure recovers safely',async({page})=>{
+ const state=fixtureState(page);
+ state.shopFailure=true;
+ await login(page);
+ await expect(page.locator('#nk-web-order-history')).toContainText('NK-TEST-002');
+ await expect(page.locator('#nk-web-shop-checkout-status')).toContainText('nicht verfügbar');
+ await expect(page.locator('#nk-order-filter')).toBeEnabled();
+ await page.locator('#nk-order-filter').selectOption('paid');
+ await expect(page.locator('#nk-web-order-history')).not.toContainText('NK-TEST-001');
+ await expect(page.locator('#nk-web-shop-checkout')).toBeDisabled();
+ state.shopFailure=false;
+ state.orderFailure=true;
+ await page.locator('#nk-orders-reload').click();
+ await expect(page.locator('#nk-order-count')).toHaveText('Bestellhistorie nicht verfügbar.');
+ await expect(page.locator('#nk-web-order-history')).not.toContainText('NK-TEST-002');
+ await expect(page.locator('#nk-order-filter')).toBeDisabled();
+ await expect(page.locator('#nk-account-error')).toContainText('Bestellhistorie nicht bestätigt');
+ await expect(page.locator('#nk-web-shop-checkout')).toBeDisabled();
+ state.orderFailure=false;
+ await page.locator('#nk-orders-reload').click();
+ await expect(page.locator('#nk-web-order-history')).toContainText('NK-TEST-002');
+ await expect(page.locator('#nk-order-filter')).toBeEnabled();
+ await expect(page.locator('#nk-account-feedback')).toHaveText('Bestellungen serverseitig aktualisiert.');
+ await expect(page.locator('#nk-web-shop-checkout')).toBeDisabled();
+ await page.locator('#nk-logout').click();
+ await expect(page.locator('#nk-web-order-history')).toBeEmpty();
+ await expect(page.locator('#nk-order-filter')).toBeDisabled();
+});

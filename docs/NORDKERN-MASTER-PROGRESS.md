@@ -243,3 +243,7 @@ Implementierung `6043b054`: lokaler Vorschau-Server, HTTP-Tests und CI-Archive n
 
 ## 9.5 – Bestellhistorie: Integrationsvertrag (02.12.2026)
 - Ergänzte Regressionen prüfen fehlenden, negativen und überhöhten Bestell-Zwischenbetrag sowie abweichende Positionssummen auf der tatsächlichen Mitgliederkontoseite. Bestehende Kontozuordnung, Statusprüfung und Positionsintegrität bleiben unverändert. Kein Backend-Schreibvorgang oder Deployment; neue Tests bis zur Ausführung als vorbereitet, nicht bestanden, bewerten.
+
+## 9.5.2 – Bestellhistorie unabhängig vom öffentlichen Shop (02.12.2026)
+- Tatsächlicher Mitgliederbereich: geschützte Bestellhistorie und öffentlicher Katalog werden unabhängig gelesen. Bestätigte eigene Bestellungen bleiben bei Katalogausfall zugänglich und filterbar. Bei Bestellfehler keine Altbestellungen, kein Filter auf unbestätigten Daten und keine Testkasse; erneute Konto-/Identitätsprüfung bei Aktualisierung. Checkout bleibt konservativ von beiden bestätigten Quellen abhängig. Kontowechsel verwirft verspätete Ergebnisse, Logout entfernt die Historie. Kein Entfernen einer gespeicherten Auswahl allein wegen eines Katalogfehlers.
+- Guthabenkacheln erhalten stabile Typkennung für semantische E2E-Prüfung. Browserregression für unabhängige Ausfälle, Wiederherstellung, Filter, Checkout-Sperre und Logout ergänzt; Ausführung erst anhand CI bewerten. Keine neuen Preise, Zahlungen, Backend-Schreiboperation oder Bereitstellung.

@@ -202,6 +202,7 @@
     studios = [];
     catalogue = [];
     orderSnapshot = null;
+    if (byId('nk-order-filter')) byId('nk-order-filter').disabled = true;
     shopCheckoutReady = false;
     webCheckoutEnabled = false;
     pendingCheckout = null;
@@ -740,6 +741,8 @@
   }
   async function loadAccount() {
     const scope = sessionScope.capture();
+    // Never leave old order/payment data visible while revalidating the account.
+    resetShopAccount();
     byId('nk-pass-actions')?.replaceChildren();
     byId('nk-cancellation-actions')?.replaceChildren();
     const identity = await authorized('/auth/v1/user', {}, scope);
@@ -940,38 +943,71 @@
       throw new Error('Bestellpositionen konnten nicht sicher überprüft werden.');
     return {orders,items};
   }
+  function resetShopAccount() {
+    shopCheckoutReady=false;
+    shopCart=[];
+    orderSnapshot=null;
+    byId('nk-web-shop-checkout').disabled=true;
+    byId('nk-order-filter').disabled=true;
+    byId('nk-web-shop-cart').replaceChildren();
+    byId('nk-web-shop-checkout-status').textContent='Shop noch nicht bestätigt.';
+    byId('nk-order-count').textContent='Bestellhistorie noch nicht bestätigt.';
+    byId('nk-web-order-history').replaceChildren();
+  }
   async function loadShopAccount(canCheckout,userId,scope=sessionScope.capture()) {
     sessionScope.assertCurrent(scope);
+    const current=()=>sessionScope.isCurrent(scope)&&session?.userId===userId&&activeUser===userId;
+    if(!current())return;
     const display=byId('nk-web-shop-cart');
     const status=byId('nk-web-shop-checkout-status');
     const history=byId('nk-web-order-history');
-    shopCheckoutReady=false;
-    orderSnapshot=null;
-    byId('nk-web-shop-checkout').disabled=true;
-    display.replaceChildren();
+    const summary=byId('nk-order-count');
+    const filter=byId('nk-order-filter');
+    resetShopAccount();
     history.textContent='Bestellhistorie wird aktualisiert.';
+    summary.textContent='Bestellungen werden geprüft.';
     status.textContent='Veröffentlichtes Shopsortiment wird geprüft.';
-    try {
-      if (!window.NordkernShop || !window.NordkernShopCart)
-        throw new Error('Warenkorb-Dienst fehlt.');
-      const [catalogue,historyResult]=await Promise.all([
-        window.NordkernShop.loadCatalogue(),
-        loadOrderHistory(path=>authorized(path,{},scope),userId,()=>sessionScope.assertCurrent(scope))
-      ]);
-      sessionScope.assertCurrent(scope);
-      const {orders,items}=historyResult;
-
-      orderSnapshot={orders,items};
-      renderOrders();
-      renderPortalCart(catalogue.products,canCheckout);
-    } catch(error) {
-      if(!sessionScope.isCurrent(scope))return;
+    // Read the two independent resources concurrently. Historical purchases
+    // must remain accessible when the public catalogue is unavailable.
+    const historyTask=(async()=>{
+      try{
+        const confirmed=await loadOrderHistory(path=>authorized(path,{},scope),userId,()=>sessionScope.assertCurrent(scope));
+        if(!current())return false;
+        orderSnapshot=confirmed;
+        filter.disabled=false;
+        renderOrders();
+        return true;
+      }catch{
+        if(current()){
+          orderSnapshot=null;
+          filter.disabled=true;
+          summary.textContent='Bestellhistorie nicht verfügbar.';
+          history.textContent='Bestellungen konnten nicht sicher bestätigt werden. Bitte erneut aktualisieren.';
+        }
+        return false;
+      }
+    })();
+    const catalogueTask=(async()=>{
+      try{
+        if(!window.NordkernShop||!window.NordkernShopCart)throw Error('Warenkorb-Dienst fehlt.');
+        return await window.NordkernShop.loadCatalogue();
+      }catch{return null;}
+    })();
+    const [historyConfirmed,confirmedCatalogue]=await Promise.all([historyTask,catalogueTask]);
+    if(!current())return;
+    try{
+      if(!confirmedCatalogue)throw Error('Shop-Katalog nicht bestätigt.');
+      // Preserve the previous conservative checkout gate. A valid catalogue
+      // alone is insufficient if the order read failed.
+      renderPortalCart(confirmedCatalogue.products,canCheckout&&historyConfirmed);
+      if(!historyConfirmed)status.textContent='Shop-Auswahl geladen. Testkasse gesperrt, bis deine Bestellhistorie bestätigt ist.';
+    }catch{
+      if(!current())return;
       shopCheckoutReady=false;
-      orderSnapshot=null;
-      byId('nk-order-count').textContent='Bestellhistorie nicht verfügbar.';
+      shopCart=[];
+      display.replaceChildren();
       byId('nk-web-shop-checkout').disabled=true;
-      status.textContent='Shop und Testkasse derzeit nicht verfügbar.';
-      history.textContent=error instanceof Error?error.message:'Bestellungen konnten nicht geladen werden.';
+      status.textContent='Shop und Testkasse derzeit nicht verfügbar. Deine gespeicherte Auswahl bleibt bis zur Katalogprüfung erhalten.';
     }
   }
   async function startShopTestCheckout() {
@@ -1259,7 +1295,13 @@
     byId('nk-billing-portal').addEventListener('click',()=>{void openTestBillingPortal();});
     byId('nk-web-shop-checkout').addEventListener('click',()=>{void startShopTestCheckout();});
     byId('nk-orders-reload').addEventListener('click',()=>{
-      void run(async()=>{await loadAccount();feedback('Konto- und Vertragsdaten serverseitig aktualisiert.');});
+      void run(async()=>{
+        const scope=sessionScope.capture();
+        await loadAccount();
+        if(!sessionScope.isCurrent(scope))return;
+        if(orderSnapshot)feedback('Bestellungen serverseitig aktualisiert.');
+        else feedback('Bestellhistorie nicht bestätigt. Bitte erneut versuchen.',true);
+      });
     });
     byId('nk-order-filter').addEventListener('change',renderOrders);
     byId('nk-own-devices-reload').addEventListener('click',()=>{

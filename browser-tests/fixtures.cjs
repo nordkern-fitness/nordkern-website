@@ -77,6 +77,7 @@ function seed(){
   signedIn:false,
   emptyCatalogue:false,
   shopFailure:false,
+  orderFailure:false,
   rejectLogin:false,
   rejectUnconfirmedLogin:false,
   rejectRefresh:false,
@@ -167,6 +168,7 @@ async function installFixtures(page, state=seed()){
   }else if(pathname==='/rest/v1/wallet_balances'){
    value=[{user_id:USER,drinks:3,additional_drinks:0,creatine:1,protein:0}];
   }else if(pathname==='/rest/v1/orders'){
+   if(state.orderFailure){await respond({message:'orders unavailable'},503);return;}
    value=state.orders;
   }else if(pathname==='/rest/v1/order_items'){
    value=state.items;

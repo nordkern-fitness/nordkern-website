@@ -53,6 +53,7 @@
         const value = wallet[key];
         const valid = Number.isSafeInteger(value) && value >= 0;
         const tile = el('div',undefined,'nk-overview-unit');
+        tile.dataset.walletKind = key;
         tile.append(el('span',label,'nk-overview-unit-label'),el('strong',valid?String(value):'–'),el('span',valid?'Einheiten':'nicht bestätigt','nk-overview-unit-caption'));
         grid.append(tile);
       }

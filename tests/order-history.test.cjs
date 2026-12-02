@@ -31,3 +31,11 @@ test('stops reading subsequent groups after account scope changes',async()=>{
  await assert.rejects(loadOrderHistory(r.read,user,()=>{if(++checks===2)throw new Error('session changed');}),/session changed/);
  assert.equal(r.groups,1);
 });
+
+test('rejects missing subtotal and inconsistent paid-order snapshot without displaying success',async()=>{
+ for(const bad of [{...orders[0],subtotal_cents:undefined},{...orders[0],subtotal_cents:-1},{...orders[0],subtotal_cents:801}]){
+  await assert.rejects(loadOrderHistory(async()=>[bad],user),/Bestellhistorie/);
+ }
+ const order={...orders[0],subtotal_cents:799};
+ await assert.rejects(loadOrderHistory(async path=>path.includes('/orders?')?[order]:items.filter(item=>item.order_id===order.id),user),/Bestellpositionen/);
+});

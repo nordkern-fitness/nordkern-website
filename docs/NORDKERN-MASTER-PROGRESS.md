@@ -240,3 +240,6 @@ Implementierung `6043b054`: lokaler Vorschau-Server, HTTP-Tests und CI-Archive n
 ## 9.5 – Öffentlicher Nutzerweg (01.12.2026)
 - Zusammenhängende echte Tarif-, Standort-, App- und Shopseiten erhalten ein einheitliches responsives FDS-Layout mit je drei kontextbezogenen nächsten Schritten. Direkte Links führen in bestehende Vertrags-, Rechnungs-, Bestell- und Gerätebereiche. Hinweise trennen veröffentlichten Katalog, Testbuchung und technische Freigabe. App-Vorstellung korrigiert bisherige automatische Erstzutritts-Aktivierung und unbestätigte feste Urlaubspasslaufzeit; Standortbild und Ortsbeschreibung als Planung gekennzeichnet. Keine neue Vorschau oder erfundene Eröffnung.
 - Statische Strukturprüfung der vier geänderten HTML-Dateien vor Commit; drei automatisierte Regressionstests für reale Seiten/Linkziele, Inhalte und FDS-Regeln gespeichert. Browser-/CI-Ergebnis separat geprüft.
+
+## 9.5 – Bestellhistorie: Integrationsvertrag (02.12.2026)
+- Ergänzte Regressionen prüfen fehlenden, negativen und überhöhten Bestell-Zwischenbetrag sowie abweichende Positionssummen auf der tatsächlichen Mitgliederkontoseite. Bestehende Kontozuordnung, Statusprüfung und Positionsintegrität bleiben unverändert. Kein Backend-Schreibvorgang oder Deployment; neue Tests bis zur Ausführung als vorbereitet, nicht bestanden, bewerten.

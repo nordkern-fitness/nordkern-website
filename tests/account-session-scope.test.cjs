@@ -24,7 +24,9 @@ test('9.3 web account loaders and device handlers check the captured session sco
  assert.match(source,/await request\(path, \{ \.\.\.options, token: credential, scope \}\);\s*sessionScope\.assertCurrent\(scope\)/);
  assert.match(source,/await loadShopAccount\(checkoutAvailable,user,scope\);\s*sessionScope\.assertCurrent\(scope\)/);
  assert.match(source,/await loadOwnDevices\(userId,scope\);\s*sessionScope\.assertCurrent\(scope\)/);
- assert.match(source,/if\(!sessionScope\.isCurrent\(scope\)\)return;\s*shopCheckoutReady=false/);
+ assert.match(source,/const current=\(\)=>sessionScope\.isCurrent\(scope\)&&session\?\.userId===userId&&activeUser===userId/);
+ assert.match(source,/if\(!current\(\)\)return false;\s*orderSnapshot=confirmed/);
+ assert.match(source,/if\(!current\(\)\)return;\s*shopCheckoutReady=false/);
  assert.match(source,/shopCart = \[\];\s*session = null/);
  assert.doesNotMatch(source,/Dieses Gerät war bereits gesperrt/);
 });

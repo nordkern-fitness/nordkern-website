@@ -210,8 +210,9 @@ test('8.4 order state labels are explicit and do not imply payments from browser
   assert.equal(api.orderStatusName('pending_payment'),'Zahlung ausstehend');
   assert.match(api.orderStatusName('partially_refunded'),/Prüfung offen/);
   assert.equal(api.orderStatusName('unknown'),'Nicht bestätigt');
-  assert.match(source,/orderSnapshot=\{orders,items\}/);
-  assert.match(source,/renderPortalCart\(catalogue.products,canCheckout\)/);
+  assert.match(source,/const confirmed=await loadOrderHistory\(path=>authorized\(path,\{\},scope\),userId,\(\)=>sessionScope\.assertCurrent\(scope\)\)/);
+  assert.match(source,/if\(!current\(\)\)return false;\s*orderSnapshot=confirmed/);
+  assert.match(source,/renderPortalCart\(confirmedCatalogue\.products,canCheckout&&historyConfirmed\)/);
   assert.match(source,/cartApi\.writeCart\(cartApi\.updateCart\(/);
   assert.match(source,/Die Weiterleitung ist kein Zahlungsnachweis|Eine Weiterleitung ist kein Zahlungsnachweis/);
   assert.doesNotMatch(source,/localStorage\.setItem\([^\n]*accessToken/);

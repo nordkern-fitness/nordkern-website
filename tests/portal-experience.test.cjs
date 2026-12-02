@@ -50,10 +50,11 @@ function setup(){
    NordkernShopCart:cart,location:{hash:''}};
  const injected=source.replace('  window.NordkernAccount = {',
    '  window.__test = {renderContractOverview,renderPortalCart,renderOrders,'+
-   'setOrders:rows=>{orderSnapshot=rows}};\n  window.NordkernAccount = {');
+   'setOrders:rows=>{orderSnapshot=rows},loadShopAccount,invalidateSession,'+
+   'setAccount:id=>{sessionScope.advance();session={userId:id};activeUser=id;},setAuthorized:fn=>{authorized=fn;}};\n  window.NordkernAccount = {');
  vm.runInNewContext(injected,{window,document,URL,Date,Intl,AbortController,URLSearchParams});
  const get=id=>document.getElementById(id);
- return {ui:window.__test,get,stored,cart,product,rowId,
+ return {ui:window.__test,get,stored,cart,product,rowId,window,
    setWriteFailure:next=>{failWrites=next;}};
 }
 function text(node){return node.textContent;}
@@ -128,4 +129,24 @@ test('8.4 order status filter renders scoped history, not browser-return claims'
  h.ui.renderOrders();
  assert.match(text(h.get('nk-web-order-history')),/keine Bestellungen gefunden/);
  assert.match(text(h.get('nk-order-count')),/0 von 1/);
+});
+
+test('late order and catalogue results after logout cannot restore history or checkout',async()=>{
+ const h=setup();
+ const user=h.rowId,orderId='22222222-2222-4222-8222-222222222222';
+ h.ui.setAccount(user);
+ let finishOrders,finishCatalogue;
+ h.ui.setAuthorized(path=>path.includes('/orders?')?new Promise(r=>{finishOrders=r;}):Promise.resolve([]));
+ h.window.NordkernShop={loadCatalogue:()=>new Promise(r=>{finishCatalogue=r;})};
+ const pending=h.ui.loadShopAccount(true,user);
+ assert.equal(h.get('nk-web-shop-checkout').disabled,true);
+ h.ui.invalidateSession();
+ // New login, even to the same account, must not accept the previous request.
+ h.ui.setAccount(user);
+ finishOrders([{id:orderId,user_id:user,public_number:'NK-STALE',status:'paid',currency:'eur',subtotal_cents:399,total_cents:399,refunded_cents:0,created_at:'2026-11-20T08:00:00Z',paid_at:'2026-11-20T08:01:00Z'}]);
+ finishCatalogue({products:[h.product]});
+ await pending;
+ assert.equal(h.get('nk-web-order-history').textContent,'');
+ assert.equal(h.get('nk-order-filter').disabled,true);
+ assert.equal(h.get('nk-web-shop-checkout').disabled,true);
 });

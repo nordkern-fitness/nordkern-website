@@ -1,0 +1,12 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {eligible,activate,windowOf}=require('../js/member-actions.js');
+const user='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
+const pass={id,user_id:user,status:'pending_activation',starts_at:null,expires_at:null};
+const window={starts_at:'2026-12-01T10:00:00Z',expires_at:'2026-12-02T10:00:00Z'},active={...pass,...window,status:'active'};
+const current=()=>{};
+test('valid activation checks one write and authoritative read',async()=>{let writes=0;assert.equal(await activate(pass,user,async target=>{assert.equal(target,id);writes++;return [window];},async()=>({userId:user,passes:[active]}),current),true);assert.equal(writes,1);});
+test('lost response never repeats write and reads status',async()=>{let writes=0;assert.equal(await activate(pass,user,async()=>{writes++;throw Error('timeout');},async()=>({userId:user,passes:[active]}),current),true);assert.equal(writes,1);});
+test('foreign, pending, reversed or mismatched records never confirm',async()=>{for(const passes of [[pass],[{...active,user_id:id}],[{...active,expires_at:'2026-12-03T10:00:00Z'}],[{...active,expires_at:active.starts_at}],[active,active]])assert.equal(await activate(pass,user,async()=>[window],async()=>({userId:user,passes}),current),false);});
+test('foreign or already active pass cannot write',async()=>{for(const p of [active,{...pass,user_id:id},{...pass,starts_at:window.starts_at}]){assert.equal(eligible(p,user),false);await assert.rejects(activate(p,user,async()=>assert.fail(),async()=>assert.fail(),current));}});
+test('changed account prevents read and confirmation',async()=>{let scope=0;await assert.rejects(activate(pass,user,async()=>{scope++;return [window];},async()=>assert.fail(),()=>{if(scope)throw Error('session changed');}));await assert.rejects(activate(pass,user,async()=>[window],async()=>({userId:id,passes:[active]}),current));});
+test('malformed receipt is not a confirmation without read-back',async()=>{assert.equal(windowOf([{starts_at:null,expires_at:null}]),null);assert.equal(await activate(pass,user,async()=>null,async()=>({userId:user,passes:[pass]}),current),false);await assert.rejects(activate(pass,user,async()=>[window],async()=>{throw Error('offline');},current));});

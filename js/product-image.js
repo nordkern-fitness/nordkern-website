@@ -6,7 +6,13 @@
     return typeof id==='string'&&uuid.test(id)&&typeof key==='string'&&key.startsWith(id+'/')&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](png|jpg)$/.test(key.slice(id.length+1));
   }
   function endpoint(base,product){
-    if(typeof base!=='string'||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base)||!product||!keyFor(product.image_key,product.id))return null;
+    const hosted=typeof base==='string'&&/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base);
+    // Reuse the existing, exact loopback-only catalogue seam for the genuine
+    // Storage/browser integration. A deployed site cannot select this URL.
+    const cfg=root.NordkernCatalog?.publicConfig;
+    const local=base==='http://127.0.0.1:54321'&&root.location?.origin==='http://127.0.0.1:8765'&&
+      cfg?.url===base&&root.NordkernCatalog?.isSupportedConfig?.(cfg)===true;
+    if((!hosted&&!local)||!product||!keyFor(product.image_key,product.id))return null;
     return base+'/functions/v1/product-image?product='+product.id;
   }
   function createImage(document,base,product){

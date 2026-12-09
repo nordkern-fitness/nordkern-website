@@ -81,6 +81,7 @@
     const cartArea=document.getElementById("nkshop-cart");
     const cartLink=document.getElementById("nkshop-account-link");
     const cartHint=document.getElementById("nkshop-cart-transition-hint");
+    const refresh=document.getElementById("nkshop-refresh");
     // aria-disabled does not block a normal anchor activation on its own.
     // A zero-quantity cart must not appear to open a usable checkout.
     if(cartLink)cartLink.addEventListener("click",event=>{
@@ -96,14 +97,17 @@
       if(cartHint)cartHint.textContent=message;
       if(cartArea){cartArea.replaceChildren();cartArea.appendChild(element("p","",message));}
     };
-    const renderCart=()=>{
-      if(!cartArea||!catalogue)return;
-      cartArea.replaceChildren();
+    const confirmedCart=()=>{
       const current=cartApi?.readCart()??[];
       const allowed=cartApi?.publishedCart(current,catalogue.products)??[];
       if(cartApi&&allowed.length!==current.length){
         try{cartApi.writeCart(allowed);}catch{/* Session storage may be disabled. */}
       }
+      return allowed;
+    };
+    const renderCart=allowed=>{
+      if(!cartArea||!catalogue)return;
+      cartArea.replaceChildren();
       const count=allowed.reduce((sum,line)=>sum+line.quantity,0);
       if(!allowed.length){
         cartArea.appendChild(element("p","","Dein Testwarenkorb ist noch leer."));
@@ -135,6 +139,9 @@
       grid.replaceChildren();
       filters.replaceChildren();
       let focusNode=null;
+      // Remove only entries that a freshly confirmed catalogue rules out.
+      // All controls and totals use the same validated selection.
+      const current=confirmedCart();
       const products=catalogue.products.filter(product=>
         selected==="all"||product.category_id===selected);
       if(catalogue.categories.length>1){
@@ -173,7 +180,6 @@
         const eligible=item.fulfillment==="digital_credit"&&item.stock_quantity===null;
         if(eligible&&cartApi){
           const controls=element("div","shop-card-controls-v3");
-          const current=cartApi.readCart();
           const quantity=current.find(line=>line.product_id===item.id)?.quantity??0;
           const totalUnits=current.reduce((sum,line)=>sum+line.quantity,0);
           const decrease=element("button","","−");
@@ -203,12 +209,13 @@
         }
         grid.appendChild(card);
       }
-      renderCart();
+      renderCart(current);
       if(focusNode)focusNode.focus();
     };
     const load=async()=>{
       if(pending)return;
       pending=true;
+      if(refresh)refresh.disabled=true;
       catalogue=null;
       suspendCart("Warenkorb wird mit dem aktuellen Katalog abgeglichen.");
       grid.setAttribute("aria-busy","true");
@@ -216,7 +223,7 @@
       filters.replaceChildren();grid.replaceChildren();
       try{
         catalogue=await loadCatalogue();
-        selected="all";
+        if(selected!=="all"&&!catalogue.categories.some(category=>category.id===selected))selected="all";
         draw();
         status.textContent=catalogue.products.length
           ?"Aktuelle Produkte aus dem Nordkern-Katalog · digitale Guthabenartikel im Stripe-Testmodus nach Anmeldung."
@@ -229,8 +236,12 @@
         retry.type="button";
         retry.addEventListener("click",()=>{void load();});
         grid.appendChild(retry);
-      }finally{pending=false;grid.setAttribute("aria-busy","false");}
+      }finally{pending=false;grid.setAttribute("aria-busy","false");if(refresh)refresh.disabled=false;}
     };
+    if(refresh)refresh.addEventListener("click",()=>{void load();});
+    // A back/forward-cache restore can contain an outdated catalogue. Never
+    // leave the previous purchase handoff enabled until it has been checked.
+    window.addEventListener?.("pageshow",event=>{if(event.persisted)void load();});
     void load();
   }
   window.NordkernShop={validCategory,validProduct,parseCatalogue,loadCatalogue,mount};

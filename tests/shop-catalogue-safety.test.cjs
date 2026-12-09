@@ -11,7 +11,7 @@ const product=(n=101,cat=1)=>({id:id(n),category_id:id(cat),slug:'product-'+n,ti
 function fixture(fetcher){
  const nodes={},store=new Map();let focused=null;
  function make(tag){return {tag,children:[],textContent:'',disabled:false,attrs:{},listeners:{},appendChild(n){this.children.push(n);},replaceChildren(...v){this.children=v;},setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k]??null;},addEventListener(k,v){this.listeners[k]=v;},focus(){focused=this;},click(){this.listeners.click?.({preventDefault(){}});}};}
- for(const name of ['nkshop-grid','nkshop-status','nkshop-filters','nkshop-cart','nkshop-account-link','nkshop-cart-transition-hint'])nodes[name]=make('div');
+ for(const name of ['nkshop-grid','nkshop-status','nkshop-filters','nkshop-cart','nkshop-account-link','nkshop-cart-transition-hint','nkshop-refresh'])nodes[name]=make('div');
  const document={getElementById:name=>nodes[name],createElement:make,addEventListener(){}};
  const window={NordkernCatalog:{publicConfig:{url:'https://fixture.supabase.co',publishableKey:'sb_publishable_fixture'}},setTimeout,clearTimeout};
  const sessionStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
@@ -27,3 +27,21 @@ test('initial load and network failure suspend handoff without destroying cart, 
 test('keyboard focus returns to selected filter and enabled quantity control after redraw',async()=>{const f=fixture(reply([category(1),category(2)],[product()]));f.api.mount();await tick();const filters=f.nodes['nkshop-filters'];filters.children[1].click();assert.equal(f.focused(),filters.children[1]);const controls=()=>f.nodes['nkshop-grid'].children[0].children.find(n=>n.className==='shop-card-controls-v3');controls().children[2].click();assert.equal(f.focused(),controls().children[2]);controls().children[0].click();assert.equal(controls().children[0].disabled,true);assert.equal(f.focused(),controls().children[2]);assert.equal(f.nodes['nkshop-account-link'].attrs['aria-disabled'],'true');});
 
 test('managed image is integrated in the actual shop card without arbitrary image sources',async()=>{const p={...product(),image_key:id(101)+'/'+id(999)+'.png'};const f=fixture(reply([category()],[p]));f.api.mount();await tick();const image=f.nodes['nkshop-grid'].children[0].children.find(n=>n.tag==='img');assert.equal(image.src,'https://fixture.supabase.co/functions/v1/product-image?product='+p.id);assert.throws(()=>f.api.parseCatalogue([category()],[{...p,image_key:'https://evil.invalid/p.png'}]));image.listeners.error();assert.equal(image.hidden,true);});
+
+test('refresh suspends old handoff, retains selected category and uses pruned confirmed cart for controls',async()=>{
+ let fail=false,items=[product(),product(102,2),product(103,2)];
+ const f=fixture(async url=>fail?{ok:false}:reply([category(1),category(2)],items)(url));
+ f.cart.writeCart([{product_id:id(101),quantity:10},{product_id:id(102),quantity:10}]);
+ f.api.mount();await tick();
+ f.nodes['nkshop-filters'].children[2].click();
+ fail=true;f.nodes['nkshop-refresh'].click();
+ assert.equal(f.nodes['nkshop-refresh'].disabled,true);assert.equal(f.nodes['nkshop-account-link'].attrs['aria-disabled'],'true');
+ await tick();assert.equal(f.cart.readCart().length,2);assert.equal(f.nodes['nkshop-refresh'].disabled,false);
+ fail=false;items=[product(102,2),product(103,2)];
+ f.nodes['nkshop-refresh'].click();await tick();
+ assert.equal(f.nodes['nkshop-filters'].children[2].attrs['aria-pressed'],'true');
+ assert.equal(f.cart.readCart().length,1);
+ const controls=f.nodes['nkshop-grid'].children[1].children.find(n=>n.className==='shop-card-controls-v3');
+ assert.equal(controls.children[2].disabled,false,'Removed unavailable stock cannot consume cart capacity');
+ assert.equal(f.nodes['nkshop-account-link'].attrs['aria-disabled'],'false');
+});

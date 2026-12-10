@@ -23,7 +23,9 @@ test('9.3 web login lifetime refuses old results after logout and even same-acco
 test('9.3 web account loaders and device handlers check the captured session scope',()=>{
  assert.match(source,/await request\(path, \{ \.\.\.options, token: credential, scope \}\);\s*sessionScope\.assertCurrent\(scope\)/);
  assert.match(source,/await loadShopAccount\(checkoutAvailable,user,scope\);\s*sessionScope\.assertCurrent\(scope\)/);
- assert.match(source,/await loadOwnDevices\(userId,scope\);\s*sessionScope\.assertCurrent\(scope\)/);
+ assert.match(source,/await loadOwnDevices\(userId,scope,device\.id\);\s*sessionScope\.assertCurrent\(scope\)/);
+ assert.match(source,/if\(!confirmed\?\.revoked_at\)/);
+ assert.match(source,/generation===deviceReadGeneration/);
  assert.match(source,/const current=\(\)=>sessionScope\.isCurrent\(scope\)&&session\?\.userId===userId&&activeUser===userId/);
  assert.match(source,/if\(!current\(\)\)return false;\s*orderSnapshot=confirmed/);
  assert.match(source,/if\(!current\(\)\)return;\s*shopCheckoutReady=false/);

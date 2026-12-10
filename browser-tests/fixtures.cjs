@@ -86,6 +86,8 @@ function seed(){
   catalogueFailure:false,
   signupResponses:[],
   deviceRevokeCalls:0,
+  deviceRevokeMode:'normal',
+  deviceReadFailure:false,
   checkoutCalls:0,
   logs:[],
  };
@@ -173,12 +175,16 @@ async function installFixtures(page, state=seed()){
   }else if(pathname==='/rest/v1/order_items'){
    value=state.items;
   }else if(pathname==='/rest/v1/devices'){
-   value=state.devices;
+   if(state.deviceReadFailure){await respond({message:'fixture unavailable'},503);return;}
+   const exact=u.searchParams.get('id');
+   value=exact?state.devices.filter(d=>exact==='eq.'+d.id):state.devices;
   }else if(pathname==='/rest/v1/rpc/revoke_own_device'&&method==='POST'){
    const p=JSON.parse(request.postData()||'{}');
    if(p.p_device_id!==DEVICE){await respond({message:'unauthorized'},403);return;}
    state.deviceRevokeCalls++;
-   state.devices=state.devices.map(d=>({...d,revoked_at:'2026-11-20T12:00:00Z'}));
+   if(state.deviceRevokeMode!=='stale')state.devices=state.devices.map(d=>({...d,revoked_at:'2026-11-20T12:00:00Z'}));
+   if(state.deviceRevokeMode==='lost'){await respond({message:'fixture transport error'},503);return;}
+   if(state.deviceRevokeMode==='read-fails')state.deviceReadFailure=true;
    value=true;
   }else if(pathname==='/rest/v1/rpc/change_own_studio'&&method==='POST'){
    value=[{studio_slug:state.studio.slug}];

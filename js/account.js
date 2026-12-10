@@ -20,6 +20,8 @@
   let orderSnapshot = null;
   let signupStudios = [];
   let pendingRefresh = null;
+  let deviceReadGeneration = 0;
+  const uncertainDevices = new Set();
   const sessionScope = createSessionScope();
 
   function createSessionScope() {
@@ -191,6 +193,8 @@
   }
   function invalidateSession() {
     sessionScope.advance();
+    deviceReadGeneration++;
+    uncertainDevices.clear();
     pendingRefresh = null;
     if (session) {
       try { window.NordkernShopCart?.writeCart([]); } catch { /* storage unavailable */ }
@@ -743,6 +747,8 @@
     const scope = sessionScope.capture();
     // Never leave old order/payment data visible while revalidating the account.
     resetShopAccount();
+    deviceReadGeneration++;
+    if(byId('nk-own-devices'))byId('nk-own-devices').textContent='Geräteberechtigungen werden geprüft.';
     byId('nk-pass-actions')?.replaceChildren();
     byId('nk-cancellation-actions')?.replaceChildren();
     const identity = await authorized('/auth/v1/user', {}, scope);
@@ -847,17 +853,8 @@
     if (textValue !== undefined) node.textContent = String(textValue);
     return node;
   };
-  async function loadOwnDevices(userId,scope=sessionScope.capture()){
-    sessionScope.assertCurrent(scope);
-    if(!session || session.userId!==userId || activeUser!==userId || !UUID.test(userId))
-      throw new Error('Bitte erneut anmelden, um Geräte zu verwalten.');
-    const area=byId('nk-own-devices');
-    area.textContent='Geräteberechtigungen werden vom Server geprüft.';
-    const devices=await authorized('/rest/v1/devices?select=id,user_id,platform,last_seen_at,trusted_at,revoked_at&user_id=eq.'+
-      userId+'&order=created_at.desc&limit=20',{},scope);
-    if(!sessionScope.isCurrent(scope))return;
-    if(!session || session.userId!==userId || activeUser!==userId)return;
-    if(!Array.isArray(devices)||devices.length>20||devices.some(item=>
+  function validateOwnedDevices(devices,userId,limit=20){
+    if(!Array.isArray(devices)||devices.length>limit||devices.some(item=>
        !UUID.test(item?.id)||item.user_id!==userId||
        !['ios','android'].includes(item.platform)||
        typeof item.last_seen_at!=='string'||
@@ -865,42 +862,96 @@
        (item.revoked_at!==null && (typeof item.revoked_at!=='string'||
          !Number.isFinite(Date.parse(item.revoked_at))))||
        (item.trusted_at!==null && (typeof item.trusted_at!=='string'||
-         !Number.isFinite(Date.parse(item.trusted_at))))))
+         !Number.isFinite(Date.parse(item.trusted_at)))))||
+       new Set(devices.map(item=>item.id)).size!==devices.length)
       throw new Error('Geräteliste wurde nicht sicher bestätigt.');
-    area.replaceChildren();
-    if(!devices.length){
-      area.appendChild(element('p','Noch keine registrierten Geräte vorhanden.'));
-      return;
-    }
-    for(const device of devices){
-      const row=element('div');
-      row.className='nk-own-device-row';
-      const label=element('p',(device.platform==='ios'?'iPhone / iOS':'Android')+
-        ' · Zuletzt verbunden: '+date(device.last_seen_at)+
-        (device.revoked_at?' · Gesperrt seit '+date(device.revoked_at):
-          device.trusted_at?' · QR-Zutritt aktiv':' · Noch nicht bestätigt'));
-      row.appendChild(label);
-      if(device.revoked_at===null){
-        const button=element('button','Diesen QR-Geräteschlüssel sperren');
-        button.type='button';button.className='nk-account-subtle';
-        button.setAttribute('aria-label','QR-Zutritt für '+device.platform+' Gerät widerrufen');
-        button.addEventListener('click',()=>{void run(async()=>{
-          sessionScope.assertCurrent(scope);
-          if(!window.confirm('QR-Zutritt für dieses Gerät sofort sperren? Eine erneute Registrierung ist danach erforderlich.'))return;
-          const result=await authorized('/rest/v1/rpc/revoke_own_device',{
-            method:'POST',body:{p_device_id:device.id}
-          },scope);
-          if(result!==true && result!==false)
-            throw new Error('Gerätesperre wurde nicht bestätigt.');
-          await loadOwnDevices(userId,scope);
-          sessionScope.assertCurrent(scope);
-          feedback(result===true
-            ?'QR-Zutritt dieses Geräts wurde serverseitig gesperrt.'
-            :'Gerätesperre nicht eindeutig bestätigt. Aktualisierte Geräteliste prüfen.',result!==true);
-        });});
-        row.appendChild(button);
+    return devices;
+  }
+  async function loadOwnDevices(userId,scope=sessionScope.capture(),verifyId=null){
+    sessionScope.assertCurrent(scope);
+    if(!session || session.userId!==userId || activeUser!==userId || !UUID.test(userId) ||
+       (verifyId!==null&&!UUID.test(verifyId)))
+      throw new Error('Bitte erneut anmelden, um Geräte zu verwalten.');
+    const generation=++deviceReadGeneration;
+    const current=()=>sessionScope.isCurrent(scope)&&session?.userId===userId&&activeUser===userId&&generation===deviceReadGeneration;
+    const area=byId('nk-own-devices');
+    area.textContent='Geräteberechtigungen werden vom Server geprüft.';
+    // A write is never confirmed by the paginated overview alone. Read the
+    // exact owned target, including previously unclear writes, before enabling
+    // another action. Never claim success from an RPC boolean or absent row.
+    const fields='/rest/v1/devices?select=id,user_id,platform,last_seen_at,trusted_at,revoked_at&user_id=eq.'+
+      userId;
+    let verified=null;
+    try{
+      const checks=new Set(uncertainDevices);
+      if(verifyId!==null)checks.add(verifyId);
+      for(const id of checks){
+        const exact=validateOwnedDevices(await authorized(fields+'&id=eq.'+id+'&limit=2',{},scope),userId,2);
+        if(!current())return null;
+        if(exact.length!==1||exact[0].id!==id)
+          throw new Error('Gerätestatus nicht eindeutig bestätigt. Bitte erneut aktualisieren.');
+        uncertainDevices.delete(id);
+        if(id===verifyId)verified=exact[0];
       }
-      area.appendChild(row);
+      const devices=validateOwnedDevices(await authorized(fields+'&order=created_at.desc&limit=20',{},scope),userId);
+      if(!current())return null;
+      if(verified){
+        const listed=devices.find(d=>d.id===verified.id);
+        if(listed&&listed.revoked_at!==verified.revoked_at)
+          throw new Error('Widersprüchliche Gerätedaten. Bitte erneut aktualisieren.');
+      }
+      area.replaceChildren();
+      if(!devices.length){
+        area.appendChild(element('p','Noch keine registrierten Geräte vorhanden.'));
+        return verified;
+      }
+      for(const device of devices){
+        const row=element('div');
+        row.className='nk-own-device-row';
+        const label=element('p',(device.platform==='ios'?'iPhone / iOS':'Android')+
+          ' · Zuletzt verbunden: '+date(device.last_seen_at)+
+          (device.revoked_at?' · Gesperrt seit '+date(device.revoked_at):
+            device.trusted_at?' · QR-Zutritt aktiv':' · Noch nicht bestätigt'));
+        row.appendChild(label);
+        if(device.revoked_at===null){
+          const button=element('button','Diesen QR-Geräteschlüssel sperren');
+          button.type='button';button.className='nk-account-subtle';
+          button.setAttribute('aria-label','QR-Zutritt für '+device.platform+' Gerät widerrufen');
+          button.addEventListener('click',()=>{void run(async()=>{
+            if(!current())throw new Error('Gerätestand wurde geändert. Bitte aktualisieren.');
+            if(!window.confirm('QR-Zutritt für dieses Gerät sofort sperren? Eine erneute Registrierung ist danach erforderlich.'))return;
+            uncertainDevices.add(device.id);
+            area.textContent='Gerätesperre wird geprüft. Bitte nicht erneut auslösen.';
+            let result;
+            try{
+              result=await authorized('/rest/v1/rpc/revoke_own_device',{
+                method:'POST',body:{p_device_id:device.id}
+              },scope);
+            }catch{
+              // The write may have succeeded before the transport failed.
+              // Always reconcile by exact readback; never resend it blindly.
+            }
+            sessionScope.assertCurrent(scope);
+            const confirmed=await loadOwnDevices(userId,scope,device.id);
+            sessionScope.assertCurrent(scope);
+            if(!confirmed?.revoked_at){
+              feedback('Gerätesperre nicht bestätigt. Aktuellen Gerätestatus prüfen.',true);
+              return;
+            }
+            feedback(result===true?'QR-Zutritt dieses Geräts wurde serverseitig gesperrt.':
+              'Gerätestatus serverseitig bestätigt: Der QR-Zutritt ist gesperrt.');
+          });});
+          row.appendChild(button);
+        }
+        area.appendChild(row);
+      }
+      return verified;
+    }catch(error){
+      if(current()){
+        if(verifyId!==null)uncertainDevices.add(verifyId);
+        area.textContent='Gerätestatus nicht bestätigt. Bitte Geräte aktualisieren, bevor du erneut handelst.';
+      }
+      throw error;
     }
   }
   async function loadOrderHistory(read,userId,assertCurrent=()=>{}) {

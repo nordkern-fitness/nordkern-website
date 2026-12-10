@@ -320,3 +320,30 @@ test('member order history survives catalogue outage and independent order failu
  await expect(page.locator('#nk-web-order-history')).toBeEmpty();
  await expect(page.locator('#nk-order-filter')).toBeDisabled();
 });
+
+
+test('device revocation requires exact readback, not a successful write response',async({page})=>{
+ await login(page);const state=fixtureState(page);state.deviceRevokeMode='stale';
+ const action=page.getByRole('button',{name:'QR-Zutritt für ios Gerät widerrufen'});
+ await expect(action).toBeVisible();page.once('dialog',d=>d.accept());await action.click();
+ await expect(page.locator('#nk-own-devices')).toContainText('QR-Zutritt aktiv');
+ await expect(page.getByText('Gerätesperre nicht bestätigt. Aktuellen Gerätestatus prüfen.')).toBeVisible();
+ expect(state.deviceRevokeCalls).toBe(1);
+ expect(state.logs.some(l=>l.path==='/rest/v1/devices'&&new URLSearchParams(l.search).get('id')==='eq.99999999-9999-4999-8999-999999999999')).toBe(true);
+});
+test('ambiguous device write recovers by server readback without another mutation',async({page})=>{
+ await login(page);const state=fixtureState(page);state.deviceRevokeMode='lost';
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'QR-Zutritt für ios Gerät widerrufen'}).click();
+ await expect(page.locator('#nk-own-devices')).toContainText('Gesperrt seit');
+ await expect(page.getByText('Gerätestatus serverseitig bestätigt: Der QR-Zutritt ist gesperrt.')).toBeVisible();
+ expect(state.deviceRevokeCalls).toBe(1);
+});
+test('failed exact device readback removes the write control until a fresh confirmed read',async({page})=>{
+ await login(page);const state=fixtureState(page);state.deviceRevokeMode='read-fails';
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'QR-Zutritt für ios Gerät widerrufen'}).click();
+ await expect(page.locator('#nk-own-devices')).toContainText('Gerätestatus nicht bestätigt');
+ await expect(page.getByRole('button',{name:'QR-Zutritt für ios Gerät widerrufen'})).toHaveCount(0);
+ state.deviceReadFailure=false;await page.locator('#nk-own-devices-reload').click();
+ await expect(page.locator('#nk-own-devices')).toContainText('Gesperrt seit');
+ expect(state.deviceRevokeCalls).toBe(1);
+});

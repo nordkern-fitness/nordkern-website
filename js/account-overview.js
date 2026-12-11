@@ -2,7 +2,7 @@
 (function(root){
   'use strict';
   const kinds = Object.freeze([['drinks','Freigetränke'],['additional_drinks','Zusätzliche Getränke'],['creatine','Kreatin'],['protein','Protein']]);
-  function render(area, contracts, passes, wallet){
+  function render(area, contracts, passes, wallet, walletUnavailable=false){
     const doc = area.ownerDocument;
     const el = (tag, text, cls) => {
       const node = doc.createElement(tag);
@@ -46,7 +46,7 @@
     section.append(contractGrid);
     const balance = el('section',undefined,'nk-overview-wallet');
     balance.append(el('p','DEINE EINHEITEN','nk-overview-kicker'),el('h3','Guthaben'));
-    if (!wallet) balance.append(el('p','Für dieses Konto ist kein Guthabenstand bestätigt.','nk-overview-empty'));
+    if (!wallet) balance.append(el('p',walletUnavailable?'Guthabenstand vorübergehend nicht bestätigt. Bitte Daten aktualisieren.':'Für dieses Konto ist kein Guthabenstand bestätigt.','nk-overview-empty'));
     else {
       const grid = el('div',undefined,'nk-overview-wallet-grid');
       for (const [key,label] of kinds) {

@@ -347,3 +347,21 @@ test('failed exact device readback removes the write control until a fresh confi
  await expect(page.locator('#nk-own-devices')).toContainText('Gesperrt seit');
  expect(state.deviceRevokeCalls).toBe(1);
 });
+
+
+test('confirmed contracts survive independent wallet outage, malformed ownership and recovery',async({page})=>{
+ const state=fixtureState(page);state.walletFailure=true;
+ await login(page);
+ const overview=page.locator('#nk-member-contracts');
+ await expect(overview).toContainText('Basic Original');
+ await expect(overview).toContainText('Guthabenstand vorübergehend nicht bestätigt');
+ await expect(overview.locator('[data-wallet-kind]')).toHaveCount(0);
+ state.walletFailure=false;state.walletForeign=true;
+ await page.locator('#nk-reload').click();
+ await expect(overview).toContainText('Basic Original');
+ await expect(overview).toContainText('Guthabenstand vorübergehend nicht bestätigt');
+ await expect(overview.locator('[data-wallet-kind]')).toHaveCount(0);
+ state.walletForeign=false;await page.locator('#nk-reload').click();
+ await expect(overview.locator('[data-wallet-kind="drinks"] strong')).toHaveText('3');
+ await page.locator('#nk-logout').click();await expect(overview).toBeEmpty();
+});

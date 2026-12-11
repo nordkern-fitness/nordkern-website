@@ -78,6 +78,8 @@ function seed(){
   emptyCatalogue:false,
   shopFailure:false,
   orderFailure:false,
+  walletFailure:false,
+  walletForeign:false,
   rejectLogin:false,
   rejectUnconfirmedLogin:false,
   rejectRefresh:false,
@@ -168,7 +170,8 @@ async function installFixtures(page, state=seed()){
   }else if(pathname==='/rest/v1/passes'){
    value=[];
   }else if(pathname==='/rest/v1/wallet_balances'){
-   value=[{user_id:USER,drinks:3,additional_drinks:0,creatine:1,protein:0}];
+   if(state.walletFailure){await respond({message:'wallet unavailable'},503);return;}
+   value=[{user_id:state.walletForeign?'22222222-2222-4222-8222-222222222222':USER,drinks:3,additional_drinks:0,creatine:1,protein:0}];
   }else if(pathname==='/rest/v1/orders'){
    if(state.orderFailure){await respond({message:'orders unavailable'},503);return;}
    value=state.orders;

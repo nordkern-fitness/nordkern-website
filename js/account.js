@@ -328,14 +328,14 @@
     }
     return { name:safeName, active, lines };
   }
-  function renderContractOverview(memberships, passes, wallet, now) {
+  function renderContractOverview(memberships, passes, wallet, now, walletUnavailable=false) {
     const area = byId('nk-member-contracts');
     if (window.NordkernAccountOverview?.render) {
       window.NordkernAccountOverview.render(area, memberships.map(m=>detailsForContract(m,now)),
         passes.map(pass=>({
           title:typeof pass?.title==='string'&&pass.title.length<=180?pass.title:'Pass',
           lines:['Status: '+String(pass?.status??'unbekannt'),'Gültig ab: '+date(pass?.starts_at),'Gültig bis: '+date(pass?.expires_at)]
-        })),wallet);
+        })),wallet,walletUnavailable);
       return;
     }
     area.replaceChildren();
@@ -371,7 +371,7 @@
     const entries = [['drinks','Freigetränke'],['additional_drinks','Zusätzliche Getränke'],
       ['creatine','Kreatin'],['protein','Protein']];
     if (!wallet) {
-      walletCard.appendChild(element('p','Für dieses Konto ist kein Guthabenstand bestätigt.'));
+      walletCard.appendChild(element('p',walletUnavailable?'Guthabenstand vorübergehend nicht bestätigt. Bitte Daten aktualisieren.':'Für dieses Konto ist kein Guthabenstand bestätigt.'));
     } else {
       for (const [key,name] of entries) {
         const value = wallet[key];
@@ -747,6 +747,8 @@
     const scope = sessionScope.capture();
     // Never leave old order/payment data visible while revalidating the account.
     resetShopAccount();
+    const overview=byId('nk-member-contracts');
+    if(overview)overview.textContent='Vertrags- und Guthabendaten werden geprüft.';
     deviceReadGeneration++;
     if(byId('nk-own-devices'))byId('nk-own-devices').textContent='Geräteberechtigungen werden geprüft.';
     byId('nk-pass-actions')?.replaceChildren();
@@ -767,7 +769,8 @@
       scopedRead('/rest/v1/member_studios?select=user_id,studio_id,change_allowed_at&user_id=eq.' + user + '&limit=2'),
       records.loadOwnedRecords(scopedRead,'memberships',user),
       records.loadOwnedRecords(scopedRead,'passes',user),
-      scopedRead('/rest/v1/wallet_balances?select=user_id,drinks,additional_drinks,creatine,protein&user_id=eq.' + user + '&limit=2'),
+      scopedRead('/rest/v1/wallet_balances?select=user_id,drinks,additional_drinks,creatine,protein&user_id=eq.' + user + '&limit=2')
+        .then(value=>({available:true,value}),()=>({available:false,value:null})),
       authorized('/rest/v1/studios?select=id,name,slug,active&active=eq.true&order=name.asc&limit=50'),
       window.NordkernCatalog?.loadCatalogue?.().catch(() => []) ?? Promise.resolve([]),
       authorized('/functions/v1/create-offer-checkout')
@@ -783,7 +786,14 @@
       invalidateSession();
       throw new Error('Dieses Mitgliedskonto ist nicht freigeschaltet oder nicht mehr zugänglich. Bitte den Support kontaktieren.');
     }
-    const {selection,wallet}=records.validateAccountRecords(user,selections,wallets);
+    // Independent wallet transport failure must not hide freshly confirmed
+    // contracts. Malformed or foreign data is never displayed or retained.
+    const {selection}=records.validateAccountRecords(user,selections,[]);
+    let wallet=null,walletUnavailable=!wallets.available;
+    if(wallets.available){
+      try{wallet=records.validateAccountRecords(user,[],wallets.value).wallet;}
+      catch{walletUnavailable=true;}
+    }
     if (!Array.isArray(studioList) || studioList.length > 50 ||
         !Array.isArray(offers)) {
       throw new Error('Mitgliedsdaten konnten nicht zuverlässig geladen werden.');
@@ -806,7 +816,7 @@
     byId('nk-studio-save').disabled = !!locked || studios.length === 0;
     if (locked) byId('nk-studio-status').textContent +=
       ' · Nächster Wechsel frühestens ' + date(studioChoice.change_allowed_at);
-    renderContractOverview(memberships,passes,wallet,Date.now());
+    renderContractOverview(memberships,passes,wallet,Date.now(),walletUnavailable);
     mountPassActions(passes,user,scope);
     mountCancellation(memberships,user,scope,cancellationCapability);
     mountWalletLedger(user,scope);

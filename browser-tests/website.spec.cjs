@@ -365,3 +365,62 @@ test('confirmed contracts survive independent wallet outage, malformed ownership
  await expect(overview.locator('[data-wallet-kind="drinks"] strong')).toHaveText('3');
  await page.locator('#nk-logout').click();await expect(overview).toBeEmpty();
 });
+
+
+test('targeted order refresh responds before server readback and keeps confirmed contracts mounted',async({page},testInfo)=>{
+ await page.addInitScript(()=>{
+  const metrics={lcp:null,cls:0,eventMax:null,feedbackMs:null,feedbackFrameMs:null};
+  window.nkLab=metrics;
+  let windowStart=0,lastShift=0,windowValue=0;
+  const observe=(type,receive,extra={})=>{
+   if(!PerformanceObserver.supportedEntryTypes.includes(type))return;
+   const observer=new PerformanceObserver(list=>list.getEntries().forEach(receive));
+   observer.observe({type,buffered:true,...extra});
+  };
+  observe('largest-contentful-paint',e=>{metrics.lcp=e.startTime;});
+  observe('layout-shift',e=>{
+   if(e.hadRecentInput)return;
+   if(e.startTime-lastShift>1000||e.startTime-windowStart>5000||!windowStart){windowStart=e.startTime;windowValue=0;}
+   lastShift=e.startTime;windowValue+=e.value;metrics.cls=Math.max(metrics.cls,windowValue);
+  });
+  observe('event',e=>{if(e.interactionId)metrics.eventMax=Math.max(metrics.eventMax??0,e.duration);},{durationThreshold:16});
+  document.addEventListener('click',e=>{
+   if(!e.target.closest?.('#nk-orders-reload'))return;
+   const start=performance.now(),node=document.getElementById('nk-account-activity');
+   const observer=new MutationObserver(()=>{
+    if(node.dataset.processing==='true'){
+     metrics.feedbackMs=performance.now()-start;observer.disconnect();
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{metrics.feedbackFrameMs=performance.now()-start;}));
+    }
+   });
+   observer.observe(node,{attributes:true,childList:true});
+  },true);
+ });
+ await login(page);
+ await expect(page.locator('#nk-web-order-history')).toContainText('NK-TEST-002');
+ await expect(page.locator('#nk-account-activity')).toHaveAttribute('data-processing','false');
+ const state=fixtureState(page),initialLogs=state.logs.length;
+ const contract=page.locator('#nk-member-contracts');
+ await expect(contract).toContainText('Basic Original');
+ let release;
+ state.orderReadGate=new Promise(r=>{release=r;});
+ try{
+  await page.locator('#nk-orders-reload').click();
+  await expect(page.locator('#nk-orders-reload')).toHaveAttribute('aria-busy','true');
+  await expect(page.locator('#nk-account-activity')).toHaveText('Vorgang wird geprüft …');
+  await expect(page.locator('#nk-orders-reload')).toBeDisabled();
+  await expect(contract).toContainText('Basic Original');
+  await expect(page.locator('#nk-web-shop-checkout')).toBeDisabled();
+  await expect.poll(()=>state.logs.slice(initialLogs).some(x=>x.path==='/rest/v1/orders')).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>window.nkLab.feedbackFrameMs)).not.toBeNull();
+ }finally{release();state.orderReadGate=null;}
+ await expect(page.locator('#nk-account-feedback')).toHaveText('Bestellungen serverseitig aktualisiert.');
+ await expect(page.locator('#nk-account-activity')).toHaveAttribute('data-processing','false');
+ await expect(page.locator('#nk-orders-reload')).toBeEnabled();
+ const paths=state.logs.slice(initialLogs).map(x=>x.path);
+ for(const path of ['/rest/v1/memberships','/rest/v1/passes','/rest/v1/wallet_balances','/rest/v1/member_studios','/functions/v1/cancel-membership'])expect(paths).not.toContain(path);
+ const metrics=await page.evaluate(()=>({...window.nkLab,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio}));
+ expect(metrics.feedbackMs).toBeGreaterThanOrEqual(0);
+ console.log('NK_FDS_LAB '+JSON.stringify({project:testInfo.project.name,condition:'loopback Chromium, network fixtures, reduced motion; eventMax is a lab proxy, not INP',...metrics,requests:paths.length}));
+ await testInfo.attach('nk-fds-lab',{body:JSON.stringify(metrics,null,2),contentType:'application/json'});
+});

@@ -132,3 +132,9 @@
 .nk-pass-actions-card button{margin-top:.4rem}
 
 #nk-cancellation-actions:not(:empty){margin:1rem 0 1.5rem}
+
+/* FDS RC: stable feedback area, no artificial waiting or animation. */
+.nk-account-activity{min-block-size:1.55em;margin:0 0 .45rem;color:#315d3d;font-weight:650;line-height:1.55}
+.nk-account-panel button[aria-busy="true"]{outline:2px solid #287043;outline-offset:2px;cursor:progress}
+.nk-account-panel button:active:not(:disabled){transform:translateY(0);background:#205b37;color:#fff}
+@media (prefers-reduced-motion:reduce){.nk-account-panel button{transition:none!important;transform:none!important}}

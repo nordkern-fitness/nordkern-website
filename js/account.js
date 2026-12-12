@@ -1054,13 +1054,13 @@
         return await window.NordkernShop.loadCatalogue();
       }catch{return null;}
     })();
-    const [historyConfirmed,confirmedCatalogue]=await Promise.all([historyTask,catalogueTask]);
+    const [historyConfirmed,confirmedCatalogue,checkoutConfirmed]=await Promise.all([historyTask,catalogueTask,Promise.resolve(canCheckout)]);
     if(!current())return;
     try{
       if(!confirmedCatalogue)throw Error('Shop-Katalog nicht bestätigt.');
       // Preserve the previous conservative checkout gate. A valid catalogue
       // alone is insufficient if the order read failed.
-      renderPortalCart(confirmedCatalogue.products,canCheckout&&historyConfirmed);
+      renderPortalCart(confirmedCatalogue.products,checkoutConfirmed===true&&historyConfirmed);
       if(!historyConfirmed)status.textContent='Shop-Auswahl geladen. Testkasse gesperrt, bis deine Bestellhistorie bestätigt ist.';
     }catch{
       if(!current())return;
@@ -1110,22 +1110,28 @@
     });
   }
 
-  async function run(fn) {
+  async function run(fn, actionButton=null) {
     if (busy) return;
     busy = true;
-    const buttons = [...document.querySelectorAll('#nk-account-shell button, .nk-account-panel button')];
-    buttons.forEach(button => { button.disabled = true; });
+    const buttons = new Map([...document.querySelectorAll('#nk-account-shell button, .nk-account-panel button')].map(button=>[button,button.disabled]));
+    const activity=byId('nk-account-activity');
+    if(activity){activity.textContent='Vorgang wird geprüft …';activity.dataset.processing='true';}
+    if(actionButton)actionButton.setAttribute('aria-busy','true');
+    buttons.forEach((wasDisabled,button) => { button.disabled = true; });
     feedback('');
     try { await fn(); }
     catch (error) {
       if (!session) showAccount(false);
       feedback(error instanceof Error ? error.message : 'Vorgang konnte nicht bestätigt werden.',true);
     }
-    finally { busy = false; buttons.forEach(button => {
+    finally { busy = false;
+      if(activity){activity.textContent='';activity.dataset.processing='false';}
+      if(actionButton)actionButton.removeAttribute('aria-busy');
+      buttons.forEach((wasDisabled,button) => {
       if (button.id === 'nk-signup-submit' ||
           button.id === 'nk-studio-save' || button.id === 'nk-checkout-button' ||
           button.id === 'nk-web-shop-checkout' || button.id === 'nk-billing-portal') return;
-      button.disabled = false;
+      if(!wasDisabled&&button.isConnected!==false)button.disabled = false;
     }); }
   }
   const SIGNUP_STUDIO_SLUG = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -1357,12 +1363,30 @@
     byId('nk-web-shop-checkout').addEventListener('click',()=>{void startShopTestCheckout();});
     byId('nk-orders-reload').addEventListener('click',()=>{
       void run(async()=>{
-        const scope=sessionScope.capture();
-        await loadAccount();
-        if(!sessionScope.isCurrent(scope))return;
+        const scope=sessionScope.capture(),user=activeUser;
+        if(!user||session?.userId!==user||!UUID.test(user))throw Error('Bitte erneut anmelden.');
+        resetShopAccount();
+        byId('nk-web-order-history').textContent='Bestellhistorie wird aktualisiert.';
+        // Reconfirm identity and enabled account, but do not discard or refetch
+        // unrelated contracts, wallet, billing, studio or device sections.
+        const [identity,profiles]=await Promise.all([
+          authorized('/auth/v1/user',{},scope),
+          authorized('/rest/v1/profiles?select=id,account_enabled&id=eq.'+user+'&limit=1',{},scope)
+        ]);
+        sessionScope.assertCurrent(scope);
+        if(session?.userId!==user||activeUser!==user||identity?.id!==user||
+           !Array.isArray(profiles)||profiles.length!==1||profiles[0].id!==user||profiles[0].account_enabled!==true){
+          invalidateSession();throw Error('Dieses Mitgliedskonto ist nicht mehr zugänglich. Bitte erneut anmelden.');
+        }
+        // Never enable test checkout from a stale or newly discovered
+        // capability alone. The catalogue/history still read independently.
+        const gate=webCheckoutEnabled?authorized('/functions/v1/create-offer-checkout',{},scope)
+          .then(value=>TEST_ONLY&&value?.testMode===true&&value?.webCheckoutEnabled===true,()=>false):Promise.resolve(false);
+        await loadShopAccount(gate,user,scope);
+        sessionScope.assertCurrent(scope);
         if(orderSnapshot)feedback('Bestellungen serverseitig aktualisiert.');
         else feedback('Bestellhistorie nicht bestätigt. Bitte erneut versuchen.',true);
-      });
+      },byId('nk-orders-reload'));
     });
     byId('nk-order-filter').addEventListener('change',renderOrders);
     byId('nk-own-devices-reload').addEventListener('click',()=>{
@@ -1374,7 +1398,7 @@
     byId('nk-password-change-form').addEventListener('submit',event=>{void changeOwnPassword(event);});
     byId('nk-logout').addEventListener('click',()=>{void logout();});
     byId('nk-reload').addEventListener('click',()=>{
-      void run(async()=>{await loadAccount();feedback('Konto- und Vertragsdaten serverseitig aktualisiert.');});
+      void run(async()=>{await loadAccount();feedback('Konto- und Vertragsdaten serverseitig aktualisiert.');},byId('nk-reload'));
     });
     byId('nk-checkout-button').disabled=true;
     byId('nk-billing-portal').disabled=true;

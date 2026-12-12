@@ -173,6 +173,7 @@ async function installFixtures(page, state=seed()){
    if(state.walletFailure){await respond({message:'wallet unavailable'},503);return;}
    value=[{user_id:state.walletForeign?'22222222-2222-4222-8222-222222222222':USER,drinks:3,additional_drinks:0,creatine:1,protein:0}];
   }else if(pathname==='/rest/v1/orders'){
+   if(state.orderReadGate)await state.orderReadGate;
    if(state.orderFailure){await respond({message:'orders unavailable'},503);return;}
    value=state.orders;
   }else if(pathname==='/rest/v1/order_items'){

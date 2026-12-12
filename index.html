@@ -7,7 +7,7 @@
   <title>Nordkern Fitness – Für deinen Weg nach vorn</title>
   <meta
     name="description"
-    content="Nordkern Fitness ist ein ruhiges, modernes 24/7-Fitnessstudio im Norden mit digitalem Zugang, klaren Tarifen und einer App für Mitgliedschaft, Tagespass, Urlaubspass und Zutritt."
+    content="Nordkern Fitness entwickelt ein ruhiges, modernes 24/7-Fitnessstudio-Konzept im Norden mit digitalem Zugang, klaren Tarifen und einer App."
   />
 
   <link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16.png?v=3" />
@@ -122,6 +122,11 @@
     }
 
     .home-studio-tile-label {
+      max-width: calc(100% - 2rem);
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.5rem;
+      background: rgba(0, 0, 0, 0.65);
+      overflow-wrap: anywhere;
       position: absolute;
       left: clamp(1rem, 2vw, 1.5rem);
       bottom: clamp(1rem, 2vw, 1.5rem);
@@ -129,7 +134,7 @@
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
-      color: rgba(255, 255, 255, 0.78);
+      color: #ffffff;
       font-size: 0.66rem;
       line-height: 1;
       font-weight: 800;
@@ -595,6 +600,20 @@
         font-size: clamp(2.25rem, 10.8vw, 3.2rem);
       }
     }
+    .home-path-v5{width:min(100%,1240px);margin:0 auto;padding:clamp(3rem,7vw,6rem) clamp(1.2rem,4vw,2rem)}
+    .home-path-copy-v5{max-width:680px;margin-bottom:2rem}
+    .home-path-copy-v5 h2{font-size:clamp(2.4rem,5vw,4.4rem);line-height:1.04;font-weight:780;letter-spacing:-.055em;margin:.5rem 0 1rem;text-wrap:balance;color:#18271f}
+    .home-path-copy-v5>p:last-child{color:#4b5e51;line-height:1.65}
+    .home-path-grid-v5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .home-path-grid-v5 a{display:flex;flex-direction:column;gap:14px;min-height:240px;padding:clamp(1.35rem,3vw,2rem);background:#f1f6f1;border:1px solid #dbe8dc;border-radius:24px;color:#183f28;text-decoration:none;min-width:0;transition:background .18s ease,transform .18s ease}
+    .home-path-grid-v5 a:hover{background:#e5f0e5;transform:translateY(-2px)}
+    .home-path-grid-v5 a:focus-visible{outline:3px solid #bc6329;outline-offset:4px}
+    .home-path-grid-v5 a>span:first-child{font-size:.77rem;letter-spacing:.08em;text-transform:uppercase;font-weight:750;color:#28633b}
+    .home-path-grid-v5 strong{font-size:clamp(1.5rem,3vw,2.1rem);letter-spacing:-.045em;line-height:1.1}
+    .home-path-grid-v5 p{color:#405647;font-size:.98rem;line-height:1.55}
+    .home-path-action-v5{margin-top:auto;font-size:.95rem;font-weight:700}
+    @media(max-width:760px){.home-path-grid-v5{grid-template-columns:1fr}.home-path-grid-v5 a{min-height:190px}}
+    @media(prefers-reduced-motion:reduce){.home-path-grid-v5 a{transition:none}.home-path-grid-v5 a:hover{transform:none}}
   </style>
 </head>
 
@@ -602,52 +621,39 @@
   <div data-header></div>
 
   <main class="home-page-v3">
-    <section class="home-hero-v3" aria-labelledby="home-hero-title">
-      <div class="home-hero-v3-inner">
-        <p class="eyebrow">Nordkern Fitness</p>
+    <div data-home-intro></div>
 
-        <h1 id="home-hero-title">Für deinen Weg nach vorn.</h1>
-
-        <p>
-          Trainiere in einem modernen 24/7-Studio mit digitalem Zugang,
-          klaren Tarifen und flexiblen Pässen — ruhig, direkt und jederzeit bereit.
-        </p>
-
-        <div class="product-actions" aria-label="Wichtige Links">
-          <a href="mitgliedschaften.html" class="product-link product-link-primary">
-            Tarife ansehen
-          </a>
-
-          <a href="standorte.html" class="product-link product-link-secondary">
-            Standort ansehen
-          </a>
-
-          <a href="app.html" class="product-link product-link-secondary">
-            App ansehen
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <section class="home-tile-section" aria-label="Nordkern Fitness Studio Grevesmühlen">
+    <section class="home-tile-section" aria-label="Geplanter Nordkern Fitness Standort Grevesmühlen">
       <div class="home-studio-grid-v3">
         <article class="home-studio-tile-v3">
           <img src="images/H1.png" alt="" aria-hidden="true" />
-          <span class="home-studio-tile-label">Studio Grevesmühlen</span>
+          <span class="home-studio-tile-label">Studio Grevesmühlen · geplant</span>
         </article>
 
         <article class="home-studio-tile-v3 home-studio-tile-v3-small">
           <img src="images/H2.png" alt="" aria-hidden="true" />
-          <span class="home-studio-tile-label">Studio Grevesmühlen</span>
+          <span class="home-studio-tile-label">Studio Grevesmühlen · geplant</span>
         </article>
 
         <article class="home-studio-tile-v3 home-studio-tile-v3-small">
           <img src="images/H3.png" alt="" aria-hidden="true" />
-          <span class="home-studio-tile-label">Studio Grevesmühlen</span>
+          <span class="home-studio-tile-label">Studio Grevesmühlen · geplant</span>
         </article>
       </div>
     </section>
 
+    <section class="home-path-v5" aria-labelledby="home-path-title">
+      <div class="home-path-copy-v5">
+        <p class="eyebrow">Dein Weg nach vorn</p>
+        <h2 id="home-path-title">Alles für deinen Start.</h2>
+        <p>Entdecke das geplante Nordkern-Konzept, vergleiche die Angebote und lerne deinen digitalen Mitgliederbereich kennen. Noch keine Eröffnung oder produktive Buchung.</p>
+      </div>
+      <div class="home-path-grid-v5">
+        <a href="standorte.html"><span>01 · Standort</span><strong>Dein Studio.</strong><p>Grevesmühlen und der aktuelle Planungsstand.</p><span class="home-path-action-v5">Standorte entdecken ›</span></a>
+        <a href="mitgliedschaften.html"><span>02 · Training</span><strong>Dein Tarif.</strong><p>Mitgliedschaften und flexible Pass-Angebote im Überblick.</p><span class="home-path-action-v5">Tarife vergleichen ›</span></a>
+        <a href="konto.html"><span>03 · Konto</span><strong>Dein Nordkern.</strong><p>Testkonto, Verträge, Bestellungen und Zahlungsbelege.</p><span class="home-path-action-v5">Mitgliederbereich ›</span></a>
+      </div>
+    </section>
     <section class="home-large-section-v4" aria-label="Studio Grevesmühlen">
       <div class="home-large-slot-v4" data-home-section-studio></div>
     </section>

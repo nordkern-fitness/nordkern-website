@@ -278,6 +278,29 @@
       grid-column: auto;
     }
   }
+  .contact-handoff-v3 {
+    min-height: 5rem;
+    color: var(--text-soft);
+    font-size: 0.92rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .contact-handoff-v3 a {
+    color: var(--nf-green-dark);
+    font-weight: 700;
+    text-decoration: underline;
+  }
+
+  .contact-handoff-v3 a:not([hidden]) {
+    display: inline-block;
+    margin-top: 0.5rem;
+  }
+
+  .contact-handoff-v3 a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
 </style>
 
 <section class="contact-main-section-v3" id="kontaktformular" aria-labelledby="contact-form-title">
@@ -392,12 +415,16 @@
 
         <div class="contact-submit-row-v3">
           <p>
-            Nach dem Absenden öffnet sich dein E-Mail-Programm mit einer vorbereiteten Nachricht.
+            Das Formular bereitet eine E-Mail vor. Du sendest sie selbst in deinem E-Mail-Programm ab.
           </p>
 
           <button type="submit" class="btn btn-primary">
             Anfrage vorbereiten
           </button>
+        </div>
+        <div class="contact-handoff-v3">
+          <p id="contact-handoff-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          <a id="contact-handoff-link" hidden>Vorbereitete E-Mail erneut öffnen</a>
         </div>
       </form>
     </div>

@@ -540,6 +540,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     const errorBox = document.getElementById("contact-error-box");
     const messageField = document.getElementById("contact-message");
     const messageCount = document.getElementById("message-count");
+    const handoffStatus = document.getElementById("contact-handoff-status");
+    const handoffLink = document.getElementById("contact-handoff-link");
+    const submitButton = contactForm.querySelector('button[type="submit"]');
+    if (!handoffStatus || !handoffLink || !submitButton) return;
+
+    // The form only creates a mailto URI; neither the OS handoff nor delivery
+    // can be confirmed by this website. Do not retain an outdated draft URI.
+    let prepared = false;
+    const clearPrepared = () => {
+      prepared = false;
+      handoffLink.removeAttribute("href");
+      handoffLink.hidden = true;
+      handoffStatus.textContent = "";
+      submitButton.disabled = false;
+    };
 
     const fields = {
       firstName: document.getElementById("contact-firstname"),
@@ -676,9 +691,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     Object.values(fields).forEach((field) => {
       if (!field) return;
 
-      field.addEventListener("input", liveValidate);
-      field.addEventListener("change", liveValidate);
+      field.addEventListener("input", () => { clearPrepared(); liveValidate(); });
+      field.addEventListener("change", () => { clearPrepared(); liveValidate(); });
     });
+    contactForm.addEventListener("reset", clearPrepared);
+    clearPrepared();
 
     if (messageField) {
       autoResizeTextarea();
@@ -692,6 +709,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     contactForm.addEventListener("submit", (event) => {
       event.preventDefault();
+      if (prepared) return;
 
       const errors = validateForm();
 
@@ -724,9 +742,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         timeStyle: "short"
       });
 
-      const subject = encodeURIComponent(
-        `${brand.name} Kontaktformular – ${topic} – ${firstName} ${lastName}`
-      );
+      const subject = `${brand.name} Kontaktformular – ${topic} – ${firstName} ${lastName}`;
 
       const bodyText = [
         "NORDKERN FITNESS KONTAKTANFRAGE",
@@ -757,8 +773,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         `Diese Anfrage wurde über das ${brand.name} Kontaktformular vorbereitet.`
       ].join("\n");
 
-      window.location.href =
-        `mailto:${brand.contactEmail}?subject=${subject}&body=${encodeURIComponent(bodyText)}`;
+      let uri;
+      try {
+        uri = `mailto:${brand.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+      } catch {
+        handoffStatus.textContent = "Die E-Mail konnte nicht vorbereitet werden. Bitte prüfe deine Eingaben oder nutze den Direktkontakt.";
+        return;
+      }
+      prepared = true;
+      handoffLink.href = uri;
+      handoffLink.hidden = false;
+      submitButton.disabled = true;
+      handoffStatus.textContent = "E-Mail vorbereitet. Eine Zustellung ist nicht bestätigt. Bitte sende die Nachricht in deinem E-Mail-Programm ab. Falls es sich nicht öffnet, kannst du den Entwurf erneut öffnen oder den Direktkontakt nutzen.";
+      handoffLink.click();
     });
   };
 

@@ -424,3 +424,55 @@ test('targeted order refresh responds before server readback and keeps confirmed
  console.log('NK_FDS_LAB '+JSON.stringify({project:testInfo.project.name,condition:'loopback Chromium, network fixtures, reduced motion; eventMax is a lab proxy, not INP',...metrics,requests:paths.length}));
  await testInfo.attach('nk-fds-lab',{body:JSON.stringify(metrics,null,2),contentType:'application/json'});
 });
+
+test('contact validates input, prepares one local mail draft, and never claims delivery',async({page})=>{
+ await page.addInitScript(()=>{
+   window.__nkMailDrafts=[];
+   document.addEventListener('click',event=>{
+     const link=event.target.closest?.('#contact-handoff-link');
+     if(link){event.preventDefault();window.__nkMailDrafts.push(link.getAttribute('href'));}
+   },true);
+ });
+ await page.goto('/kontakt.html');
+ const form=page.locator('[data-nordkern-contact-form]');
+ const submit=form.getByRole('button',{name:'Anfrage vorbereiten'});
+ const status=page.locator('#contact-handoff-status');
+ const link=page.locator('#contact-handoff-link');
+ await expect(form).toBeVisible();
+ await submit.click();
+ await expect(page.locator('#contact-error-box')).toContainText('Bitte prüfe deine Angaben');
+ await expect(page.locator('#contact-firstname')).toHaveAttribute('aria-invalid','true');
+ expect(await page.evaluate(()=>window.__nkMailDrafts.length)).toBe(0);
+ await page.locator('#contact-firstname').fill('Test');
+ await page.locator('#contact-lastname').fill('Person');
+ await page.locator('#contact-email').fill('synthetic@nordkern.test');
+ await page.locator('#contact-topic').selectOption({label:'App / QR-Code'});
+ await page.locator('#contact-message').fill('Synthetische Anfrage & Rückfrage?');
+ await expect(page.locator('#contact-error-box')).toBeHidden();
+ await submit.click();
+ await expect(status).toContainText('E-Mail vorbereitet');
+ await expect(status).toContainText('Eine Zustellung ist nicht bestätigt');
+ await expect(link).toBeVisible();
+ await expect(submit).toBeDisabled();
+ let drafts=await page.evaluate(()=>window.__nkMailDrafts);
+ expect(drafts).toHaveLength(1);
+ const draft=new URL(drafts[0]);
+ expect(draft.protocol).toBe('mailto:');
+ expect(draft.pathname).toBe('info@nordkern-fitness.de');
+ expect(draft.searchParams.get('body')).toContain('Synthetische Anfrage & Rückfrage?');
+ expect(draft.searchParams.get('body')).toContain('synthetic@nordkern.test');
+ await form.evaluate(node=>node.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+ expect(await page.evaluate(()=>window.__nkMailDrafts.length)).toBe(1);
+ await link.click();
+ expect(await page.evaluate(()=>window.__nkMailDrafts.length)).toBe(2);
+ await page.locator('#contact-message').fill('Neue synthetische Nachricht');
+ await expect(link).toBeHidden();
+ await expect(link).not.toHaveAttribute('href',/./);
+ await expect(status).toBeEmpty();
+ await expect(submit).toBeEnabled();
+ await submit.click();
+ drafts=await page.evaluate(()=>window.__nkMailDrafts);
+ expect(drafts).toHaveLength(3);
+ expect(new URL(drafts[2]).searchParams.get('body')).toContain('Neue synthetische Nachricht');
+ expect(new URL(drafts[2]).searchParams.get('body')).not.toContain('Synthetische Anfrage & Rückfrage?');
+});
